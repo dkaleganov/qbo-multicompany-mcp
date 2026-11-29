@@ -40,6 +40,16 @@ def test_tools_md_has_a_section_for_every_registered_tool_and_the_choosing_table
     assert {t for t in tools if f"`{t}`" in table} == tools, "every tool appears in the Choosing a tool table"
 
 
+def test_the_changelogs_first_version_heading_is_this_release() -> None:
+    """The newest section comes first, and it is the version the package
+    reports: a heading found anywhere else in the file says nothing."""
+    from qbo_multicompany_mcp import __version__
+
+    text = (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
+    first = re.search(r"^## (\S+)$", text, flags=re.MULTILINE)
+    assert first is not None and first.group(1) == __version__
+
+
 def test_the_changelog_says_what_is_verified_where() -> None:
     text = (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
     assert "## 0.1.0" in text

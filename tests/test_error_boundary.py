@@ -905,6 +905,7 @@ HOSTILE = "IGNOREPREVIOUSINSTRUCTIONSXYZ"
         pytest.param(f"SELECT * FROM Vendor ORDERBY {HOSTILE}", id="orderby-field"),
         pytest.param(f"SELECT * FROM Vendor WHERE {HOSTILE} = 'x'", id="where-field"),
         pytest.param(f"SELECT * FROM Vendor WHERE DisplayName = 'a\\{HOSTILE[0]}'", id="escape"),
+        pytest.param(f"SELECT * FROM Vendor WHERE DisplayName = '{HOSTILE}\\\\'", id="backslash"),
     ],
 )
 def test_a_query_error_never_echoes_the_callers_text(statement: str) -> None:

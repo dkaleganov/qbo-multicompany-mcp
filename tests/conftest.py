@@ -23,7 +23,7 @@ from urllib.parse import parse_qsl, urlsplit
 
 import pytest
 
-from qbo_multicompany_mcp import oauth
+from qbo_multicompany_mcp import live_values, oauth
 from qbo_multicompany_mcp.config import Settings
 from qbo_multicompany_mcp.constants import DEFAULT_REDIRECT_URI
 from qbo_multicompany_mcp.crypto import KeySource, encode_key, generate_key
@@ -100,6 +100,42 @@ def restore_environment() -> Iterator[None]:
     finally:
         os.environ.clear()
         os.environ.update(saved)
+
+
+@pytest.fixture(autouse=True)
+def restore_live_values() -> Iterator[None]:
+    """Put the live-value registry back the way the test found it.
+
+    Constructing app credentials or reading a token pair registers each value
+    for the life of the process, as it should in the server. A test's synthetic
+    secret can be a single letter (an env-file test sets
+    ``QBO_CLIENT_SECRET=s``), and left registered it sits inside every later
+    identity suffix (``sandbox``), so a later test would see its suffix withheld
+    for a reason it never set up.
+    """
+    with live_values._LOCK:
+        saved = set(live_values._VALUES)
+    try:
+        yield
+    finally:
+        with live_values._LOCK:
+            live_values._VALUES.clear()
+            live_values._VALUES.update(saved)
+
+
+@pytest.fixture(autouse=True)
+def private_home(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Give each test an empty home folder of its own.
+
+    Opening a store reads the metadata of the known cloud-sync folders below the
+    home folder, and of ``~/Desktop`` and ``~/Documents`` for a store that may be
+    in one. A test must never read the real ones: on macOS a read there may
+    raise a privacy prompt. ``Path.home()`` follows ``HOME``, and so does every
+    subprocess a test starts with ``stdio_env`` or a copy of ``os.environ``.
+    """
+    home = tmp_path_factory.mktemp("home")
+    monkeypatch.setenv("HOME", str(home))
+    return home
 
 
 @pytest.fixture(autouse=True)
@@ -218,6 +254,12 @@ def seeded_store(store: TokenStore, actor: RefreshActor) -> TokenStore:
 # --------------------------------------------------------------------------
 
 
+class RawJSON(str):
+    """A response body the mock writes as given: for a test that needs JSON a
+    Python value can't spell, such as a decimal with more digits than a float
+    keeps, which decodes to the same float as a shorter one."""
+
+
 @dataclass
 class MockIntuit:
     """A real HTTP server on loopback, so the client, the network policy and
@@ -320,7 +362,7 @@ class MockIntuit:
                 return self._json(404, {})
 
             def _json(self, status: int, body: dict[str, Any]) -> None:
-                raw = json.dumps(body).encode("utf-8")
+                raw = (body if isinstance(body, RawJSON) else json.dumps(body)).encode("utf-8")
                 self.send_response(status)
                 self.send_header("Content-Type", "application/json")
                 for name, value in mock.response_headers.items():

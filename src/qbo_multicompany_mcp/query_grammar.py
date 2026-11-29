@@ -365,7 +365,14 @@ def tokenize(statement: str) -> list[Token]:
 
 
 def _read_string(statement: str, index: int) -> tuple[str, int]:
-    """Read a single-quoted literal, resolving ``\\'`` and ``\\\\``."""
+    """Read a single-quoted literal, resolving ``\\'``.
+
+    ``\\'`` is this server's only escape. A backslash anywhere else in a
+    literal is refused: how Intuit's query language reads ``\\\\`` has not
+    been observed (docs/api-findings.md, item 20), and under a reading where it
+    is no escape, a literal ending in a backslash would not close where this
+    parser thinks it does.
+    """
     index += 1
     out: list[str] = []
     while index < len(statement):
@@ -374,12 +381,17 @@ def _read_string(statement: str, index: int) -> tuple[str, int]:
             if index + 1 >= len(statement):
                 raise QueryError("statement ends inside an escape sequence")
             nxt = statement[index + 1]
-            if nxt not in ("'", "\\"):
+            if nxt == "\\":
+                raise QueryError(
+                    f"a backslash is not allowed inside a literal (position {index}); "
+                    f"this server's only escape is \\' for an apostrophe"
+                )
+            if nxt != "'":
                 # The character is the caller's text, so it is not echoed; the
                 # position is enough to find it.
                 raise QueryError(
                     f"unsupported escape sequence in a literal (position {index}); "
-                    f"only \\' and \\\\ are recognised"
+                    f"only \\' is recognised"
                 )
             out.append(nxt)
             index += 2
@@ -394,11 +406,30 @@ def _read_string(statement: str, index: int) -> tuple[str, int]:
 def escape_literal(value: str) -> str:
     """Escape for a single-quoted QuickBooks literal.
 
-    Backslash first, then apostrophe: doing it the other way round would
-    re-escape the backslash this function just inserted, turning ``O'Brien``
-    into ``O\\\\'Brien``.
+    An apostrophe becomes ``\\'``, this server's only escape. A value holding
+    a backslash is refused rather than escaped: how Intuit reads ``\\\\`` has
+    not been observed (docs/api-findings.md, item 20). This is the single
+    renderer, so no caller can skip the check.
     """
-    return value.replace("\\", "\\\\").replace("'", "\\'")
+    if "\\" in value:
+        raise QueryError(
+            "a backslash is not allowed in a value sent to QuickBooks; "
+            "this server's only escape is \\' for an apostrophe"
+        )
+    return value.replace("'", "\\'")
+
+
+def checked_literal(value: str, name: str) -> str:
+    """``escape_literal(value)``, or a refusal naming the parameter.
+
+    For the tools that put an id or a vendor into a query: they call this
+    before anything that can make a request, so a value holding a backslash is
+    refused with nothing sent. ``name`` is the parameter's own name, never the
+    caller's text.
+    """
+    if "\\" in value:
+        raise QueryError(f"{name} may not contain a backslash; nothing was requested.")
+    return escape_literal(value)
 
 
 # --------------------------------------------------------------------------

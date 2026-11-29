@@ -18,6 +18,7 @@ burn the working refresh token on the way.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Collection, Mapping, Sequence
 from typing import Any, Final
 
@@ -175,9 +176,101 @@ class EntityUnknown(QboMcpError):
     """The ``entity`` argument names no entry in the registry."""
 
 
+#: Where an :class:`ExactValueError` takes the identity its message names.
+RESULT_SOURCE: Final = "result"
+BINDING_SOURCE: Final = "binding"
+
+
+class ExactValueError(QboMcpError):
+    """A result held an exact value that can't be returned unchanged, so the
+    whole result is withheld.
+
+    It carries a fixed body, naming the field by its declared path where one
+    applies, and its identity source: ``result`` for an error raised after the
+    dump, whose pair is the result root's own ``entity`` and ``environment``
+    with no fallback when that pair is missing or invalid; ``binding`` for the
+    payee-type errors raised before it, whose pair is the call's binding. It
+    never holds the offending value, and a pair that fails
+    :func:`identity_suffix` is not kept at all, in its arguments or anywhere
+    else on it.
+    """
+
+    def __init__(self, body: str, *, source: str, pair: tuple[str, str] | None = None) -> None:
+        super().__init__(body)
+        self.body = body
+        self.source = source
+        eligible = source == RESULT_SOURCE and pair is not None and identity_suffix(*pair) is not None
+        self._pair = pair if eligible else None
+
+    def suffix(self, binding: Any) -> str:
+        """At most one identity suffix, from this error's own source, checked
+        again now: a value registered since the error was raised still omits it."""
+        if self.source == BINDING_SOURCE:
+            pair = binding.pair() if binding is not None else None
+        else:
+            pair = self._pair
+        if pair is None:
+            return ""
+        return identity_suffix(*pair) or ""
+
+
 # --------------------------------------------------------------------------
 # Fixed texts
 # --------------------------------------------------------------------------
+
+EXACT_KEY_TEXT: Final = (
+    "result withheld: a key of excluded_summary contains a disallowed code point or exceeds "
+    "1,000 code points; exact values are returned unchanged or not at all"
+)
+PAYEE_TYPE_COLLISION_TEXT: Final = (
+    "result withheld: excluded_summary would put two different payee types under one key"
+)
+PAYEE_TYPE_SOURCE_TEXT: Final = (
+    "result withheld: excluded_summary could not establish a payee type's source value"
+)
+NON_FINITE_NUMBER_TEXT: Final = "result withheld: a number in the result is not a finite JSON number"
+
+
+def exact_path_text(path: str) -> str:
+    """The withheld-result text for one exact value, named by its declared path."""
+    return (
+        f"result withheld: {path} contains a disallowed code point or exceeds 1,000 code "
+        f"points; exact values are returned unchanged or not at all"
+    )
+
+
+_SUFFIX_KEY: Final = re.compile(r"[a-z0-9_]{1,64}")
+
+
+def identity_suffix(key: object, environment: object) -> str | None:
+    """`` (entity=<key> environment=<env>)``, the form every other QuickBooks
+    error names its company in, or ``None`` when that identity can't be
+    printed safely.
+
+    Printed only when both are strings, the key fully matches
+    ``[a-z0-9_]{1,64}``, the environment is one this server accepts, the
+    redactor leaves the key, the environment and the assembled suffix each
+    unchanged, and the suffix holds no complete value the process-local
+    credential registry holds, at any length. Each part is checked on its own:
+    the redactor masks a short registered value only when it is the whole
+    input, so a short secret equal to a key could survive inside the suffix.
+    Rejected components are never stored or logged.
+    """
+    from . import live_values
+    from .constants import ENVIRONMENTS
+    from .redaction import redact
+
+    if not (isinstance(key, str) and isinstance(environment, str)):
+        return None
+    if _SUFFIX_KEY.fullmatch(key) is None or environment not in ENVIRONMENTS:
+        return None
+    suffix = f" ({bound_identity(key, environment)})"
+    if redact(key) != key or redact(environment) != environment or redact(suffix) != suffix:
+        return None
+    if live_values.held_inside(suffix):
+        return None
+    return suffix
+
 
 PLAINTEXT_REFUSED_TEXT: Final = (
     "Token store is unprotected (QBO_TOKEN_KEY_SOURCE=none). "

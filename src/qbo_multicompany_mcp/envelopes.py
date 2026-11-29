@@ -25,13 +25,36 @@ never appears in a result, an error or a log.
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, Literal
+from typing import Any, Final, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr
+
+from .untrusted_text import ColumnRecord, harden
 
 
 class Strict(BaseModel):
     model_config = ConfigDict(extra="forbid")
+
+    #: Written by the text pass only (untrusted_text.harden); excluded from
+    #: every dump, so an object with no cut reads exactly as before.
+    truncated_fields: list[str] | None = Field(
+        default=None,
+        exclude=True,
+        description="Present only on an object where a display field was cut to 4,000 code "
+        "points: each cut field's name, or name[i] for an item of a list. The text kept is "
+        "the field's first 4,000 code points.",
+    )
+
+
+_TRUNCATED_FIELD_COUNT_DESCRIPTION: Final = (
+    "Present only when display fields were cut: how many. Placed first in the text, after "
+    "any summary."
+)
+_ESCAPED_CHARACTERS_DESCRIPTION: Final = (
+    "Present only when display text had code points escaped: how many arrived as \\uXXXX "
+    "or \\UXXXXXXXX escapes. Absent means nothing was escaped by this pass; literal "
+    "backslash spellings can already be in the data."
+)
 
 
 # --------------------------------------------------------------------------
@@ -131,8 +154,8 @@ class AccountBlock(Strict):
     acct_num: str | None = Field(
         default=None,
         description="A user-defined chart-of-accounts code. Last four digits only "
-        "on Bank and Credit Card accounts, by policy; passed through in full on "
-        "every other account type, so treat it as text the user typed.",
+        "on Bank and Credit Card accounts, by policy; on every other account type it "
+        "is the text the user typed, handled as display text.",
     )
 
 
@@ -145,6 +168,12 @@ class IntuitBacked(Strict):
     realm_id_last4: str
     request_started_at: datetime
     fetched_at: datetime
+    truncated_field_count: int | None = Field(
+        default=None, exclude=True, description=_TRUNCATED_FIELD_COUNT_DESCRIPTION
+    )
+    escaped_characters: int | None = Field(
+        default=None, exclude=True, description=_ESCAPED_CHARACTERS_DESCRIPTION
+    )
 
 
 # --------------------------------------------------------------------------
@@ -222,6 +251,12 @@ class ListEntitiesEnvelope(Strict):
     token_store_available: bool
     token_store_note: str | None = None
     fetched_at: datetime
+    truncated_field_count: int | None = Field(
+        default=None, exclude=True, description=_TRUNCATED_FIELD_COUNT_DESCRIPTION
+    )
+    escaped_characters: int | None = Field(
+        default=None, exclude=True, description=_ESCAPED_CHARACTERS_DESCRIPTION
+    )
 
 
 # --------------------------------------------------------------------------
@@ -259,6 +294,12 @@ class ServerInfoEnvelope(Strict):
     )
     stale_entities: list[str]
     fetched_at: datetime
+    truncated_field_count: int | None = Field(
+        default=None, exclude=True, description=_TRUNCATED_FIELD_COUNT_DESCRIPTION
+    )
+    escaped_characters: int | None = Field(
+        default=None, exclude=True, description=_ESCAPED_CHARACTERS_DESCRIPTION
+    )
 
 
 # --------------------------------------------------------------------------
@@ -346,9 +387,11 @@ def dump(envelope: BaseModel) -> dict[str, Any]:
     """The single JSON form a result is built from.
 
     Both the text block and ``structured_content`` come from this one call, so
-    the two halves of a result cannot disagree.
+    the two halves of a result cannot disagree. The text pass runs here, once
+    per completed result: display text cut and escaped, exact values checked
+    and never changed (untrusted_text.harden).
     """
-    return envelope.model_dump(mode="json")
+    return harden(envelope.model_dump(mode="json"), envelope)
 
 
 # ==========================================================================
@@ -417,8 +460,10 @@ class CustomerListEnvelope(WalkedList):
 
 class QueryEnvelope(WalkedList):
     statement: str = Field(
-        description="The canonical statement actually sent. The caller's text is "
-        "parsed and rebuilt, never forwarded, so this is what ran."
+        description="A display of the canonical statement rebuilt from the parse; the "
+        "caller's text is never forwarded, and the walk adds its own paging. Disallowed "
+        "code points inside a literal are shown escaped, so this text can differ from "
+        "what was sent."
     )
     query_entity: str
     count_only: bool = False
@@ -604,8 +649,14 @@ class TransactionEnvelope(IntuitBacked):
 class ReportCellBlock(Strict):
     column_key: str
     text: str | None = Field(
-        description="The verbatim upstream value. Identifiers, document numbers "
-        "and free text are never numerically inferred, so '00123' stays '00123'."
+        description="The upstream text, never numerically inferred, so '00123' stays "
+        "'00123'. In most columns it is display text: disallowed code points arrive as "
+        "\\uXXXX or \\UXXXXXXXX escapes, and text over 4,000 code points is cut and named "
+        "in truncated_fields. In a data row under a selector, code, flag or text-only "
+        "measure column, such as txn_type, doc_num, pmt_mthd, Item/ItemSKU, currency, a "
+        "date, account_type, po_status or is_cleared, it is an exact value, returned "
+        "unchanged or not at all; a heading, subtotal or opening-balance label in such a "
+        "column is display text."
     )
     amount: str | None = Field(
         default=None,
@@ -758,11 +809,18 @@ class ZeroRowRecheck(Strict):
     )
 
 
+_SUMMARY_DESCRIPTION: Final = (
+    "Placed first in the text, and can span several sentences. Begins 'PARTIAL RESULT' "
+    "whenever any anomaly was found or a text field was cut."
+)
+
+
 class TransactionListEnvelope(IntuitBacked):
-    summary: str = Field(
-        description="One sentence, placed first in the text. Begins 'PARTIAL "
-        "RESULT' whenever any anomaly was found."
-    )
+    #: Each published column's original record (untrusted_text.ColumnRecord),
+    #: for the text pass. Never serialized and never in a schema.
+    _column_records: dict[str, ColumnRecord] = PrivateAttr(default_factory=dict)
+
+    summary: str = Field(description=_SUMMARY_DESCRIPTION)
     report_name: str
     start_period: str | None = None
     end_period: str | None = None
@@ -787,7 +845,7 @@ class TransactionListEnvelope(IntuitBacked):
         default_factory=list,
         description="Every cell-, row- and column-level problem found, over every "
         "upstream row including any trimmed by max_rows. An affected cell keeps its "
-        "original text and carries no amount; a total QuickBooks states is kept as "
+        "text and carries no amount; a total QuickBooks states is kept as "
         "stated and flagged when the returned cells cannot reproduce it.",
     )
     filters_sent: list[str] = Field(
@@ -840,10 +898,11 @@ class ReportEnvelope(IntuitBacked):
     method from an explicit one.
     """
 
-    summary: str = Field(
-        description="One sentence, placed first in the text. Begins 'PARTIAL "
-        "RESULT' whenever any anomaly was found."
-    )
+    #: Each published column's original record (untrusted_text.ColumnRecord),
+    #: for the text pass. Never serialized and never in a schema.
+    _column_records: dict[str, ColumnRecord] = PrivateAttr(default_factory=dict)
+
+    summary: str = Field(description=_SUMMARY_DESCRIPTION)
     tool: str
     report: str | None = Field(
         default=None,

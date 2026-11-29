@@ -55,6 +55,7 @@ from .envelopes import (
     ReportRowBlock,
 )
 from .errors import CapabilityUnavailable, UpstreamError
+from .untrusted_text import column_records
 from .query_grammar import QueryError
 from .registry import Entity, Registry
 from .session import QboSession
@@ -516,59 +517,60 @@ def _run(
     sent_method, source = accounting
     if extra_disclosures:
         flat.disclosures = [*flat.disclosures, *extra_disclosures]
-    return make_result(
-        ReportEnvelope(
-            **_identity(target, result.request_started_at, result.fetched_at),
-            summary=reports_mod.disclosure_sentence(flat, completeness=completeness),
-            tool=tool,
-            report=report,
-            report_name=endpoint,
-            side=side,
-            detail=detail,
-            start_period=flat.start_period,
-            end_period=flat.end_period,
-            currency=flat.currency,
-            report_basis=flat.report_basis,
-            summarize_columns_by=flat.summarize_columns_by,
-            date_macro=flat.date_macro,
-            date_macro_sent=params.get("date_macro"),
-            resolved_start=window.start.isoformat() if window else None,
-            resolved_end=window.end.isoformat() if window else None,
-            resolution_basis=window.basis() if window else None,
-            columns=[
-                ReportColumnBlock(
-                    index=c.index, key=c.key, title=c.title, type=c.type, leaf_key=c.leaf_key,
-                    parent_title=c.parent_title, period_start=c.period_start,
-                    period_end=c.period_end, synthetic_key=c.synthetic_key,
-                    entity_type=c.entity_type, entity_id=c.entity_id, entity_total=c.entity_total,
-                    admitted_by=c.admitted_by,
-                )
-                for c in flat.columns
-            ],
-            excluded_column_keys=flat.excluded_column_keys,
-            rows=[
-                ReportRowBlock(
-                    **{**row.to_json(), "cells": [ReportCellBlock(**cell.to_json()) for cell in row.cells]}
-                )
-                for row in flat.rows
-            ],
-            count=len(flat.rows),
-            upstream_row_count=flat.upstream_row_count,
-            upstream_cell_count=flat.upstream_cell_count,
-            upstream_partial=flat.upstream_partial,
-            upstream_no_report_data=flat.no_report_data,
-            client_truncated=flat.client_truncated,
-            completeness=completeness,
-            anomalies=[ReportAnomalyBlock(**a.to_json()) for a in flat.anomalies],
-            disclosures=flat.disclosures,
-            parameters_sent=sorted(params),
-            accounting_method_sent=sent_method,
-            accounting_method_source=source,
-            capabilities_checked=list(capabilities_checked),
-            accounts_payable=accounts_payable,
-            note=REPORT_NOTE,
-        )
+    envelope = ReportEnvelope(
+        **_identity(target, result.request_started_at, result.fetched_at),
+        summary=reports_mod.disclosure_sentence(flat, completeness=completeness),
+        tool=tool,
+        report=report,
+        report_name=endpoint,
+        side=side,
+        detail=detail,
+        start_period=flat.start_period,
+        end_period=flat.end_period,
+        currency=flat.currency,
+        report_basis=flat.report_basis,
+        summarize_columns_by=flat.summarize_columns_by,
+        date_macro=flat.date_macro,
+        date_macro_sent=params.get("date_macro"),
+        resolved_start=window.start.isoformat() if window else None,
+        resolved_end=window.end.isoformat() if window else None,
+        resolution_basis=window.basis() if window else None,
+        columns=[
+            ReportColumnBlock(
+                index=c.index, key=c.key, title=c.title, type=c.type, leaf_key=c.leaf_key,
+                parent_title=c.parent_title, period_start=c.period_start,
+                period_end=c.period_end, synthetic_key=c.synthetic_key,
+                entity_type=c.entity_type, entity_id=c.entity_id, entity_total=c.entity_total,
+                admitted_by=c.admitted_by,
+            )
+            for c in flat.columns
+        ],
+        excluded_column_keys=flat.excluded_column_keys,
+        rows=[
+            ReportRowBlock(
+                **{**row.to_json(), "cells": [ReportCellBlock(**cell.to_json()) for cell in row.cells]}
+            )
+            for row in flat.rows
+        ],
+        count=len(flat.rows),
+        upstream_row_count=flat.upstream_row_count,
+        upstream_cell_count=flat.upstream_cell_count,
+        upstream_partial=flat.upstream_partial,
+        upstream_no_report_data=flat.no_report_data,
+        client_truncated=flat.client_truncated,
+        completeness=completeness,
+        anomalies=[ReportAnomalyBlock(**a.to_json()) for a in flat.anomalies],
+        disclosures=flat.disclosures,
+        parameters_sent=sorted(params),
+        accounting_method_sent=sent_method,
+        accounting_method_source=source,
+        capabilities_checked=list(capabilities_checked),
+        accounts_payable=accounts_payable,
+        note=REPORT_NOTE,
     )
+    # Each column's original leaf, index and admission, for the text pass.
+    envelope._column_records = column_records(flat.columns)
+    return make_result(envelope)
 
 
 def _put(params: dict[str, str], **values: Any) -> None:

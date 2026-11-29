@@ -287,7 +287,9 @@ def test_every_fixture_credential_in_the_scanner_config_is_listed_whole() -> Non
 def test_pyproject_declares_python_the_dependency_ranges_and_the_build_backend() -> None:
     """Dependency ranges here, their resolved versions in uv.lock. Hatchling is
     declared here without a version and isn't in uv.lock, as README and
-    SECURITY say."""
+    SECURITY say. certifi is required at 2026.10.19 or later, with no upper
+    bound; the lookup is optional, so a missing entry fails the comparison
+    rather than raising."""
     import tomllib
 
     data = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))
@@ -306,6 +308,7 @@ def test_pyproject_declares_python_the_dependency_ranges_and_the_build_backend()
     assert dependencies["pyyaml"] == "pyyaml>=6,<7"
     assert dependencies["python-dotenv"] == "python-dotenv>=1.2,<2"
     assert dependencies["cryptography"] == "cryptography>=46,<60"
+    assert dependencies.get("certifi") == "certifi>=2026.10.19"
 
     dev = {name.split(">")[0].strip(): name for name in project["optional-dependencies"]["dev"]}
     assert dev["pytest"] == "pytest>=9.1,<10"

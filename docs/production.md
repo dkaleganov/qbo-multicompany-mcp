@@ -258,7 +258,7 @@ uv run qbo-multicompany-mcp-auth --env-file .env.production status
 | State | What happened | Fix |
 |---|---|---|
 | `authorized` | Healthy | None |
-| `name_mismatch` | `display_name` differs from QuickBooks's company name | Copy QuickBooks's exact name into the registry, then restart your AI client |
+| `name_mismatch` | `display_name` differs from QuickBooks's company name | Copy QuickBooks's exact name into the registry, then restart your AI client. If the auth CLI's connect printed a display_name line, copy that line. Its status command shows the name in Python's quoted form, to read and never to paste as YAML. A name shown in a tool result can carry escapes or a cut |
 | `needs_consent` | Intuit rejected the token: disconnected in QuickBooks, revoked, or a limit passed | Connect again |
 | `expired` | The 100-day or five-year limit passed | Connect again |
 | `refresh_uncertain` | A refresh's answer was lost or couldn't be used, or the journal's contents made no sense, so nobody knows which token is live. Never retried automatically | `verify`, below |

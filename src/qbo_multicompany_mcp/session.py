@@ -90,9 +90,9 @@ class QboSession:
         """Construct the store on first use, never at startup.
 
         ``tools/list`` must answer with only ``QBO_ENTITIES_FILE`` set and must
-        create no store and no directory. Constructing a ``TokenStore`` touches
-        no disk; reading or writing one does, and that only happens inside a
-        tool call.
+        create no store and no directory. Constructing a ``TokenStore`` reads
+        path metadata for the location checks and creates nothing; reading or
+        writing one does the rest, and only inside a tool call.
         """
         if self._store is None:
             self._store = self.settings.open_store()

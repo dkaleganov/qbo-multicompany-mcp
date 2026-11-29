@@ -1,0 +1,2413 @@
+{
+ "list_entities": {
+  "result": {
+   "environment": "sandbox",
+   "read_only": true,
+   "entity_count": 2,
+   "entities": [
+    {
+     "entity": "acme_main",
+     "display_name_from_registry": "Acme Main",
+     "environment": "sandbox",
+     "realm_id_last4": "0001",
+     "auth_state": "authorized",
+     "last_refresh_at": "<varies>",
+     "refresh_age_seconds": "<varies>",
+     "stale_refresh": false,
+     "days_to_refresh_token_expiry": "<varies>",
+     "refresh_token_hard_expiry": {
+      "basis": "unknown",
+      "days": "<varies>",
+      "note": "<varies>"
+     },
+     "days_to_access_token_expiry": "<varies>",
+     "company_name_matches_registry": null,
+     "name_mismatch_checked_at": "<varies>",
+     "capabilities": null
+    },
+    {
+     "entity": "acme_ops",
+     "display_name_from_registry": "Acme Ops",
+     "environment": "sandbox",
+     "realm_id_last4": "0002",
+     "auth_state": "never_authorized",
+     "last_refresh_at": "<varies>",
+     "refresh_age_seconds": "<varies>",
+     "stale_refresh": null,
+     "days_to_refresh_token_expiry": "<varies>",
+     "refresh_token_hard_expiry": null,
+     "days_to_access_token_expiry": "<varies>",
+     "company_name_matches_registry": null,
+     "name_mismatch_checked_at": "<varies>",
+     "capabilities": null
+    }
+   ],
+   "token_store_available": true,
+   "token_store_note": null,
+   "fetched_at": "<varies>"
+  }
+ },
+ "server_info": {
+  "result": {
+   "name": "qbo-multicompany-mcp",
+   "version": "<version>",
+   "build": "<version>",
+   "environment": "sandbox",
+   "api_base": "<varies>",
+   "read_only": true,
+   "writes_enabled": false,
+   "documents_enabled": true,
+   "entity_count": 2,
+   "authorized_entity_count": 1,
+   "token_store_protection": "aes-256-gcm (key from QBO_TOKEN_KEY)",
+   "token_store_available": true,
+   "token_store_note": null,
+   "credential_use_enabled": true,
+   "credential_use_note": null,
+   "any_stale": false,
+   "stale_entities": [],
+   "fetched_at": "<varies>"
+  }
+ },
+ "get_company_info": {
+  "result": {
+   "entity": "acme_main",
+   "environment": "sandbox",
+   "display_name_from_registry": "Acme Main",
+   "realm_id_last4": "0001",
+   "request_started_at": "<varies>",
+   "fetched_at": "<varies>",
+   "company_info": {
+    "company_name": "Acme Main",
+    "legal_name": "Acme Main LLC",
+    "company_start_date": null,
+    "fiscal_year_start_month": null,
+    "country": "US",
+    "supported_languages": null,
+    "employer_id_last4": "0123",
+    "metadata": {
+     "create_time": "2020-01-01T00:00:00Z",
+     "last_updated_time": null
+    }
+   },
+   "settings": {
+    "report_basis": "Accrual",
+    "fiscal_year_start_month": "January",
+    "book_close_date": "2025-12-31",
+    "home_currency": "USD",
+    "multi_currency_enabled": false,
+    "class_tracking_enabled": false,
+    "department_tracking_enabled": false,
+    "department_terminology": null
+   },
+   "capabilities": {
+    "class_tracking": false,
+    "department_tracking": false,
+    "inventory": false,
+    "multi_currency": false,
+    "accounting_basis": "Accrual",
+    "accounts_payable": "unknown",
+    "accounts_payable_fault_code": null,
+    "fiscal_year_start_month": 1
+   },
+   "guard_checked_at": "<varies>",
+   "company_name_matches_registry": true,
+   "company_name_mismatch_difference_class": null,
+   "guard_note": null
+  }
+ },
+ "list_accounts": {
+  "result": {
+   "entity": "acme_main",
+   "environment": "sandbox",
+   "display_name_from_registry": "Acme Main",
+   "realm_id_last4": "0001",
+   "request_started_at": "<varies>",
+   "fetched_at": "<varies>",
+   "count": 2,
+   "truncated": false,
+   "duplicates_dropped": 0,
+   "pages_walked": 1,
+   "walk_started_at": "<varies>",
+   "walk_finished_at": "<varies>",
+   "consistency": "non_snapshot",
+   "capabilities": {
+    "class_tracking": false,
+    "department_tracking": false,
+    "inventory": false,
+    "multi_currency": false,
+    "accounting_basis": "Accrual",
+    "accounts_payable": "unknown",
+    "accounts_payable_fault_code": null,
+    "fiscal_year_start_month": 1
+   },
+   "guard_checked_at": "<varies>",
+   "company_name_matches_registry": true,
+   "rows": [
+    {
+     "id": "1",
+     "name": "Checking",
+     "fully_qualified_name": null,
+     "description": null,
+     "account_type": "Bank",
+     "account_sub_type": null,
+     "classification": null,
+     "active": null,
+     "sub_account": null,
+     "current_balance": 100.0,
+     "current_balance_with_sub_accounts": 150.0,
+     "parent": null,
+     "currency": null,
+     "acct_num": "9876"
+    },
+    {
+     "id": "2",
+     "name": "Rent",
+     "fully_qualified_name": null,
+     "description": null,
+     "account_type": "Expense",
+     "account_sub_type": null,
+     "classification": null,
+     "active": null,
+     "sub_account": true,
+     "current_balance": 25.0,
+     "current_balance_with_sub_accounts": null,
+     "parent": {
+      "id": "1"
+     },
+     "currency": null,
+     "acct_num": "6000"
+    }
+   ]
+  }
+ },
+ "list_vendors": {
+  "result": {
+   "entity": "acme_main",
+   "environment": "sandbox",
+   "display_name_from_registry": "Acme Main",
+   "realm_id_last4": "0001",
+   "request_started_at": "<varies>",
+   "fetched_at": "<varies>",
+   "count": 1,
+   "truncated": false,
+   "duplicates_dropped": 0,
+   "pages_walked": 1,
+   "walk_started_at": "<varies>",
+   "walk_finished_at": "<varies>",
+   "consistency": "non_snapshot",
+   "rows": [
+    {
+     "id": "7",
+     "display_name": "Example Vendor",
+     "company_name": null,
+     "active": true,
+     "vendor_1099": null,
+     "balance": 12.5,
+     "terms": null,
+     "currency": null,
+     "tax_id_on_file": null,
+     "tax_id_on_file_reason": "the TaxIdentifier field was not returned for this vendor. That can mean the connected user lacks permission to see it, not that no tax id is recorded, so neither answer can be given.",
+     "metadata": null
+    }
+   ]
+  }
+ },
+ "list_customers": {
+  "result": {
+   "entity": "acme_main",
+   "environment": "sandbox",
+   "display_name_from_registry": "Acme Main",
+   "realm_id_last4": "0001",
+   "request_started_at": "<varies>",
+   "fetched_at": "<varies>",
+   "count": 1,
+   "truncated": false,
+   "duplicates_dropped": 0,
+   "pages_walked": 1,
+   "walk_started_at": "<varies>",
+   "walk_finished_at": "<varies>",
+   "consistency": "non_snapshot",
+   "rows": [
+    {
+     "id": "8",
+     "display_name": "Example Customer",
+     "company_name": null,
+     "active": true,
+     "job": null,
+     "balance": null,
+     "balance_with_jobs": null,
+     "parent": null,
+     "currency": null,
+     "metadata": null
+    }
+   ]
+  }
+ },
+ "run_query": {
+  "result": {
+   "entity": "acme_main",
+   "environment": "sandbox",
+   "display_name_from_registry": "Acme Main",
+   "realm_id_last4": "0001",
+   "request_started_at": "<varies>",
+   "fetched_at": "<varies>",
+   "count": 1,
+   "truncated": false,
+   "duplicates_dropped": 0,
+   "pages_walked": 1,
+   "walk_started_at": "<varies>",
+   "walk_finished_at": "<varies>",
+   "consistency": "non_snapshot",
+   "statement": "SELECT * FROM Vendor",
+   "query_entity": "Vendor",
+   "count_only": false,
+   "total_count": null,
+   "rows": [
+    {
+     "id": "7",
+     "display_name": "Example Vendor",
+     "active": true,
+     "balance": 12.5,
+     "tax_id_on_file": null,
+     "tax_id_on_file_reason": "the TaxIdentifier field was not returned for this vendor. That can mean the connected user lacks permission to see it, not that no tax id is recorded, so neither answer can be given."
+    }
+   ]
+  }
+ },
+ "get_transaction": {
+  "result": {
+   "entity": "acme_main",
+   "environment": "sandbox",
+   "display_name_from_registry": "Acme Main",
+   "realm_id_last4": "0001",
+   "request_started_at": "<varies>",
+   "fetched_at": "<varies>",
+   "transaction_type": "Purchase",
+   "transaction": {
+    "id": "42",
+    "doc_number": "00123",
+    "txn_date": "2025-03-01",
+    "due_date": null,
+    "total_amount": 100.0,
+    "amount": null,
+    "home_total_amount": null,
+    "balance": null,
+    "exchange_rate": null,
+    "private_note": "Example note",
+    "payment_type": "Cash",
+    "pay_type": null,
+    "payment_method": null,
+    "credit": null,
+    "total_tax": null,
+    "txn_status": null,
+    "po_status": null,
+    "email_status": null,
+    "print_status": null,
+    "adjustment": null,
+    "vendor": null,
+    "customer": null,
+    "entity_ref": {
+     "id": "7",
+     "name": "Example Vendor",
+     "type": "Vendor"
+    },
+    "account": null,
+    "from_account": null,
+    "to_account": null,
+    "check_payment": null,
+    "credit_card_payment": null,
+    "ap_account": null,
+    "deposit_to_account": null,
+    "currency": null,
+    "department": null,
+    "class_ref": null,
+    "terms": null,
+    "project": null,
+    "recurring_template": null,
+    "tax_detail": null,
+    "linked_transactions": null,
+    "lines": [
+     {
+      "id": "1",
+      "line_num": null,
+      "description": "Example line",
+      "amount": 100.0,
+      "detail_type": "AccountBasedExpenseLineDetail",
+      "expense_detail": {
+       "account": {
+        "id": "2",
+        "name": "Rent"
+       },
+       "class_ref": null,
+       "customer": null,
+       "billable_status": null,
+       "tax_code": null
+      },
+      "item_detail": null,
+      "journal_detail": null,
+      "sales_detail": null,
+      "deposit_detail": null,
+      "discount_detail": null,
+      "linked_transactions": null
+     }
+    ],
+    "metadata": null
+   }
+  }
+ },
+ "list_transactions": {
+  "result": {
+   "summary": "TransactionList: 1 row returned; completeness unknown.",
+   "entity": "acme_main",
+   "environment": "sandbox",
+   "display_name_from_registry": "Acme Main",
+   "realm_id_last4": "0001",
+   "request_started_at": "<varies>",
+   "fetched_at": "<varies>",
+   "report_name": "TransactionList",
+   "start_period": "2026-01-01",
+   "end_period": "2026-06-30",
+   "currency": "USD",
+   "columns": [
+    {
+     "index": 0,
+     "key": "tx_date",
+     "title": "Date",
+     "type": "Date",
+     "leaf_key": null,
+     "parent_title": null,
+     "period_start": null,
+     "period_end": null,
+     "synthetic_key": false,
+     "entity_type": null,
+     "entity_id": null,
+     "entity_total": false,
+     "admitted_by": "key"
+    },
+    {
+     "index": 1,
+     "key": "txn_type",
+     "title": "Type",
+     "type": "String",
+     "leaf_key": null,
+     "parent_title": null,
+     "period_start": null,
+     "period_end": null,
+     "synthetic_key": false,
+     "entity_type": null,
+     "entity_id": null,
+     "entity_total": false,
+     "admitted_by": "key"
+    },
+    {
+     "index": 2,
+     "key": "doc_num",
+     "title": "Num",
+     "type": "String",
+     "leaf_key": null,
+     "parent_title": null,
+     "period_start": null,
+     "period_end": null,
+     "synthetic_key": false,
+     "entity_type": null,
+     "entity_id": null,
+     "entity_total": false,
+     "admitted_by": "key"
+    },
+    {
+     "index": 3,
+     "key": "memo",
+     "title": "Memo",
+     "type": "String",
+     "leaf_key": null,
+     "parent_title": null,
+     "period_start": null,
+     "period_end": null,
+     "synthetic_key": false,
+     "entity_type": null,
+     "entity_id": null,
+     "entity_total": false,
+     "admitted_by": "key"
+    },
+    {
+     "index": 4,
+     "key": "subt_nat_amount",
+     "title": "Amount",
+     "type": "Money",
+     "leaf_key": null,
+     "parent_title": null,
+     "period_start": null,
+     "period_end": null,
+     "synthetic_key": false,
+     "entity_type": null,
+     "entity_id": null,
+     "entity_total": false,
+     "admitted_by": "key"
+    }
+   ],
+   "excluded_column_keys": [],
+   "rows": [
+    {
+     "row_id": "0",
+     "parent_row_id": null,
+     "row_type": "data",
+     "depth": 0,
+     "group": null,
+     "cells": [
+      {
+       "column_key": "tx_date",
+       "text": "2026-02-01",
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "txn_type",
+       "text": "Purchase",
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": "42",
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "doc_num",
+       "text": "00123",
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "memo",
+       "text": "Example memo",
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "subt_nat_amount",
+       "text": "1,234.50",
+       "amount": "1234.50",
+       "currency": "USD",
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      }
+     ],
+     "scope": null,
+     "covers": null
+    }
+   ],
+   "count": 1,
+   "upstream_row_count": 1,
+   "upstream_cell_count": 5,
+   "upstream_partial": false,
+   "client_truncated": false,
+   "completeness": "unknown",
+   "anomalies": [],
+   "filters_sent": [],
+   "filterable_transaction_types": [
+    "Bill",
+    "Charge",
+    "Check",
+    "CreditCardCharge",
+    "CreditMemo",
+    "Deposit",
+    "Estimate",
+    "Invoice",
+    "JournalEntry",
+    "SalesReceipt"
+   ],
+   "filterable_source_account_types": [
+    "Bank",
+    "AccountsReceivable",
+    "OtherCurrentAsset",
+    "FixedAsset",
+    "OtherAsset",
+    "AccountsPayable",
+    "CreditCard",
+    "LongTermLiability",
+    "OtherCurrentLiability",
+    "Equity",
+    "Income",
+    "CostOfGoodsSold",
+    "Expense",
+    "OtherExpense",
+    "OtherIncome"
+   ],
+   "zero_row_recheck": null,
+   "note": "TransactionList publishes no row total and no documented cap signal, so completeness cannot be established from the response. It is reported as 'unknown' rather than assumed complete; an empty rows array means the response carried no rows, never that the company has no transactions. filters_sent lists the filter parameters this server sent; nothing in the response confirms that a filter was applied to it. Validation is not uniform across the filters: transaction_type, cleared and source_account_type are enumerated and refuse an unaccepted value with an error, so this server pins all three and a bad value cannot be sent; vendor, customer, docnum and memo are matched by id or free text, and a value that simply does not exist returns zero rows rather than an error. transaction_type is also a third vocabulary -- neither the display labels in the txn_type column nor the entity names used by run_query and get_transaction -- so do not pass a txn_type cell value back as a filter; see filterable_transaction_types."
+  }
+ },
+ "report_general_ledger": {
+  "result": {
+   "summary": "GeneralLedger: 9 rows returned; completeness unknown.",
+   "entity": "acme_main",
+   "environment": "sandbox",
+   "display_name_from_registry": "Acme Main",
+   "realm_id_last4": "0001",
+   "request_started_at": "<varies>",
+   "fetched_at": "<varies>",
+   "tool": "report_general_ledger",
+   "report": null,
+   "report_name": "GeneralLedger",
+   "side": null,
+   "detail": null,
+   "start_period": "2026-01-01",
+   "end_period": "2026-06-30",
+   "currency": "USD",
+   "report_basis": "Accrual",
+   "summarize_columns_by": null,
+   "date_macro": null,
+   "date_macro_sent": null,
+   "resolved_start": null,
+   "resolved_end": null,
+   "resolution_basis": null,
+   "columns": [
+    {
+     "index": 0,
+     "key": "tx_date",
+     "title": "Date",
+     "type": "Date",
+     "leaf_key": "tx_date",
+     "parent_title": null,
+     "period_start": null,
+     "period_end": null,
+     "synthetic_key": false,
+     "entity_type": null,
+     "entity_id": null,
+     "entity_total": false,
+     "admitted_by": "key"
+    },
+    {
+     "index": 1,
+     "key": "txn_type",
+     "title": "Transaction Type",
+     "type": "String",
+     "leaf_key": "txn_type",
+     "parent_title": null,
+     "period_start": null,
+     "period_end": null,
+     "synthetic_key": false,
+     "entity_type": null,
+     "entity_id": null,
+     "entity_total": false,
+     "admitted_by": "key"
+    },
+    {
+     "index": 2,
+     "key": "doc_num",
+     "title": "Num",
+     "type": "String",
+     "leaf_key": "doc_num",
+     "parent_title": null,
+     "period_start": null,
+     "period_end": null,
+     "synthetic_key": false,
+     "entity_type": null,
+     "entity_id": null,
+     "entity_total": false,
+     "admitted_by": "key"
+    },
+    {
+     "index": 3,
+     "key": "name",
+     "title": "Name",
+     "type": "String",
+     "leaf_key": "name",
+     "parent_title": null,
+     "period_start": null,
+     "period_end": null,
+     "synthetic_key": false,
+     "entity_type": null,
+     "entity_id": null,
+     "entity_total": false,
+     "admitted_by": "key"
+    },
+    {
+     "index": 4,
+     "key": "memo",
+     "title": "Memo/Description",
+     "type": "String",
+     "leaf_key": "memo",
+     "parent_title": null,
+     "period_start": null,
+     "period_end": null,
+     "synthetic_key": false,
+     "entity_type": null,
+     "entity_id": null,
+     "entity_total": false,
+     "admitted_by": "key"
+    },
+    {
+     "index": 5,
+     "key": "split_acc",
+     "title": "Split",
+     "type": "String",
+     "leaf_key": "split_acc",
+     "parent_title": null,
+     "period_start": null,
+     "period_end": null,
+     "synthetic_key": false,
+     "entity_type": null,
+     "entity_id": null,
+     "entity_total": false,
+     "admitted_by": "key"
+    },
+    {
+     "index": 6,
+     "key": "subt_nat_amount",
+     "title": "Amount",
+     "type": "Money",
+     "leaf_key": "subt_nat_amount",
+     "parent_title": null,
+     "period_start": null,
+     "period_end": null,
+     "synthetic_key": false,
+     "entity_type": null,
+     "entity_id": null,
+     "entity_total": false,
+     "admitted_by": "key"
+    },
+    {
+     "index": 7,
+     "key": "rbal_nat_amount",
+     "title": "Balance",
+     "type": "Money",
+     "leaf_key": "rbal_nat_amount",
+     "parent_title": null,
+     "period_start": null,
+     "period_end": null,
+     "synthetic_key": false,
+     "entity_type": null,
+     "entity_id": null,
+     "entity_total": false,
+     "admitted_by": "key"
+    }
+   ],
+   "excluded_column_keys": [],
+   "rows": [
+    {
+     "row_id": "0.header",
+     "parent_row_id": null,
+     "row_type": "section_header",
+     "depth": 0,
+     "group": null,
+     "cells": [
+      {
+       "column_key": "tx_date",
+       "text": "Example Checking",
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": "1",
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "txn_type",
+       "text": null,
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "doc_num",
+       "text": null,
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "name",
+       "text": null,
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "memo",
+       "text": null,
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "split_acc",
+       "text": null,
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "subt_nat_amount",
+       "text": null,
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "rbal_nat_amount",
+       "text": null,
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      }
+     ],
+     "scope": null,
+     "covers": null
+    },
+    {
+     "row_id": "0.0",
+     "parent_row_id": "0",
+     "row_type": "data",
+     "depth": 1,
+     "group": null,
+     "cells": [
+      {
+       "column_key": "tx_date",
+       "text": "Beginning Balance",
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "txn_type",
+       "text": null,
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "doc_num",
+       "text": null,
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "name",
+       "text": null,
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "memo",
+       "text": null,
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "split_acc",
+       "text": null,
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "subt_nat_amount",
+       "text": null,
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "rbal_nat_amount",
+       "text": "100.00",
+       "amount": "100.00",
+       "currency": "USD",
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      }
+     ],
+     "scope": null,
+     "covers": null
+    },
+    {
+     "row_id": "0.1",
+     "parent_row_id": "0",
+     "row_type": "data",
+     "depth": 1,
+     "group": null,
+     "cells": [
+      {
+       "column_key": "tx_date",
+       "text": "2026-02-01",
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "txn_type",
+       "text": "Deposit",
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": "41",
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "doc_num",
+       "text": null,
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "name",
+       "text": "Example Name",
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": "5",
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "memo",
+       "text": "memo text",
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "split_acc",
+       "text": "Example Split",
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": "6",
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "subt_nat_amount",
+       "text": "10.00",
+       "amount": "10.00",
+       "currency": "USD",
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "rbal_nat_amount",
+       "text": "110.00",
+       "amount": "110.00",
+       "currency": "USD",
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      }
+     ],
+     "scope": null,
+     "covers": null
+    },
+    {
+     "row_id": "0.2",
+     "parent_row_id": "0",
+     "row_type": "data",
+     "depth": 1,
+     "group": null,
+     "cells": [
+      {
+       "column_key": "tx_date",
+       "text": "2026-02-02",
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "txn_type",
+       "text": "Check",
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": "42",
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "doc_num",
+       "text": "00123",
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "name",
+       "text": "Example Name",
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": "5",
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "memo",
+       "text": "memo text",
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "split_acc",
+       "text": "Example Split",
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": "6",
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "subt_nat_amount",
+       "text": "-4.00",
+       "amount": "-4.00",
+       "currency": "USD",
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "rbal_nat_amount",
+       "text": "106.00",
+       "amount": "106.00",
+       "currency": "USD",
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      }
+     ],
+     "scope": null,
+     "covers": null
+    },
+    {
+     "row_id": "0.summary",
+     "parent_row_id": null,
+     "row_type": "section_summary",
+     "depth": 0,
+     "group": null,
+     "cells": [
+      {
+       "column_key": "tx_date",
+       "text": "Total for Example Checking",
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "txn_type",
+       "text": null,
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "doc_num",
+       "text": null,
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "name",
+       "text": null,
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "memo",
+       "text": null,
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "split_acc",
+       "text": null,
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "subt_nat_amount",
+       "text": "6.00",
+       "amount": "6.00",
+       "currency": "USD",
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "rbal_nat_amount",
+       "text": "6.00",
+       "amount": "6.00",
+       "currency": "USD",
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      }
+     ],
+     "scope": "section 0",
+     "covers": "upstream_section"
+    },
+    {
+     "row_id": "1.header",
+     "parent_row_id": null,
+     "row_type": "section_header",
+     "depth": 0,
+     "group": null,
+     "cells": [
+      {
+       "column_key": "tx_date",
+       "text": "Example Expense",
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": "2",
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "txn_type",
+       "text": null,
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "doc_num",
+       "text": null,
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "name",
+       "text": null,
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "memo",
+       "text": null,
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "split_acc",
+       "text": null,
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "subt_nat_amount",
+       "text": null,
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "rbal_nat_amount",
+       "text": null,
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      }
+     ],
+     "scope": null,
+     "covers": null
+    },
+    {
+     "row_id": "1.0.0",
+     "parent_row_id": "1.0",
+     "row_type": "data",
+     "depth": 2,
+     "group": null,
+     "cells": [
+      {
+       "column_key": "tx_date",
+       "text": "2026-02-02",
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "txn_type",
+       "text": "Check",
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": "42",
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "doc_num",
+       "text": "00123",
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "name",
+       "text": "Example Name",
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": "5",
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "memo",
+       "text": "memo text",
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "split_acc",
+       "text": "Example Split",
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": "6",
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "subt_nat_amount",
+       "text": "4.00",
+       "amount": "4.00",
+       "currency": "USD",
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "rbal_nat_amount",
+       "text": "4.00",
+       "amount": "4.00",
+       "currency": "USD",
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      }
+     ],
+     "scope": null,
+     "covers": null
+    },
+    {
+     "row_id": "1.0.summary",
+     "parent_row_id": "1",
+     "row_type": "section_summary",
+     "depth": 1,
+     "group": null,
+     "cells": [
+      {
+       "column_key": "tx_date",
+       "text": "Total",
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "txn_type",
+       "text": null,
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "doc_num",
+       "text": null,
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "name",
+       "text": null,
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "memo",
+       "text": null,
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "split_acc",
+       "text": null,
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "subt_nat_amount",
+       "text": "4.00",
+       "amount": "4.00",
+       "currency": "USD",
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "rbal_nat_amount",
+       "text": "4.00",
+       "amount": "4.00",
+       "currency": "USD",
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      }
+     ],
+     "scope": "section 1.0",
+     "covers": "upstream_section"
+    },
+    {
+     "row_id": "1.summary",
+     "parent_row_id": null,
+     "row_type": "section_summary",
+     "depth": 0,
+     "group": null,
+     "cells": [
+      {
+       "column_key": "tx_date",
+       "text": "Total for Example Expense",
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "txn_type",
+       "text": null,
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "doc_num",
+       "text": null,
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "name",
+       "text": null,
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "memo",
+       "text": null,
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "split_acc",
+       "text": null,
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "subt_nat_amount",
+       "text": "4.00",
+       "amount": "4.00",
+       "currency": "USD",
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "rbal_nat_amount",
+       "text": "4.00",
+       "amount": "4.00",
+       "currency": "USD",
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      }
+     ],
+     "scope": "section 1",
+     "covers": "upstream_section"
+    }
+   ],
+   "count": 9,
+   "upstream_row_count": 9,
+   "upstream_cell_count": 72,
+   "upstream_partial": false,
+   "upstream_no_report_data": false,
+   "client_truncated": false,
+   "completeness": "unknown",
+   "anomalies": [],
+   "disclosures": [],
+   "parameters_sent": [
+    "accounting_method",
+    "columns",
+    "end_date",
+    "start_date"
+   ],
+   "accounting_method_sent": "Accrual",
+   "accounting_method_source": "company_report_basis",
+   "capabilities_checked": [],
+   "accounts_payable": null,
+   "note": "These reports publish no row total and no documented cap signal, so completeness is 'unknown' unless something in this result establishes otherwise (an anomaly or a local trim make it 'partial'). Section totals are QuickBooks's stated figures, reported as stated; 'scope' names what each total covers. An empty rows array means this response carried no rows, never that the company has none. parameters_sent lists what this server sent; only some parameters are echoed by the report."
+  }
+ },
+ "report_aging": {
+  "result": {
+   "summary": "AgedPayables: 3 rows returned; completeness unknown.",
+   "entity": "acme_main",
+   "environment": "sandbox",
+   "display_name_from_registry": "Acme Main",
+   "realm_id_last4": "0001",
+   "request_started_at": "<varies>",
+   "fetched_at": "<varies>",
+   "tool": "report_aging",
+   "report": null,
+   "report_name": "AgedPayables",
+   "side": "payables",
+   "detail": "summary",
+   "start_period": "2026-09-24",
+   "end_period": "2026-09-24",
+   "currency": "USD",
+   "report_basis": null,
+   "summarize_columns_by": "Total",
+   "date_macro": "today",
+   "date_macro_sent": null,
+   "resolved_start": null,
+   "resolved_end": null,
+   "resolution_basis": null,
+   "columns": [
+    {
+     "index": 0,
+     "key": "vendor",
+     "title": "",
+     "type": "Vendor",
+     "leaf_key": null,
+     "parent_title": null,
+     "period_start": null,
+     "period_end": null,
+     "synthetic_key": true,
+     "entity_type": null,
+     "entity_id": null,
+     "entity_total": false,
+     "admitted_by": "label_position"
+    },
+    {
+     "index": 1,
+     "key": "current",
+     "title": "Current",
+     "type": "Money",
+     "leaf_key": "current",
+     "parent_title": null,
+     "period_start": null,
+     "period_end": null,
+     "synthetic_key": false,
+     "entity_type": null,
+     "entity_id": null,
+     "entity_total": false,
+     "admitted_by": "key"
+    },
+    {
+     "index": 2,
+     "key": "0",
+     "title": "1 - 30",
+     "type": "Money",
+     "leaf_key": "0",
+     "parent_title": null,
+     "period_start": null,
+     "period_end": null,
+     "synthetic_key": false,
+     "entity_type": null,
+     "entity_id": null,
+     "entity_total": false,
+     "admitted_by": "key"
+    },
+    {
+     "index": 3,
+     "key": "1",
+     "title": "31 - 60",
+     "type": "Money",
+     "leaf_key": "1",
+     "parent_title": null,
+     "period_start": null,
+     "period_end": null,
+     "synthetic_key": false,
+     "entity_type": null,
+     "entity_id": null,
+     "entity_total": false,
+     "admitted_by": "key"
+    },
+    {
+     "index": 4,
+     "key": "2",
+     "title": "61 - 90",
+     "type": "Money",
+     "leaf_key": "2",
+     "parent_title": null,
+     "period_start": null,
+     "period_end": null,
+     "synthetic_key": false,
+     "entity_type": null,
+     "entity_id": null,
+     "entity_total": false,
+     "admitted_by": "key"
+    },
+    {
+     "index": 5,
+     "key": "3",
+     "title": "91 and over",
+     "type": "Money",
+     "leaf_key": "3",
+     "parent_title": null,
+     "period_start": null,
+     "period_end": null,
+     "synthetic_key": false,
+     "entity_type": null,
+     "entity_id": null,
+     "entity_total": false,
+     "admitted_by": "key"
+    },
+    {
+     "index": 6,
+     "key": "total",
+     "title": "Total",
+     "type": "Money",
+     "leaf_key": "total",
+     "parent_title": null,
+     "period_start": null,
+     "period_end": null,
+     "synthetic_key": false,
+     "entity_type": null,
+     "entity_id": null,
+     "entity_total": false,
+     "admitted_by": "key"
+    }
+   ],
+   "excluded_column_keys": [],
+   "rows": [
+    {
+     "row_id": "0",
+     "parent_row_id": null,
+     "row_type": "data",
+     "depth": 0,
+     "group": null,
+     "cells": [
+      {
+       "column_key": "vendor",
+       "text": "Example Vendor A",
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": "1",
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "current",
+       "text": "10.00",
+       "amount": "10.00",
+       "currency": "USD",
+       "unit": null,
+       "entity_id": null,
+       "label": "Current",
+       "period": null
+      },
+      {
+       "column_key": "0",
+       "text": null,
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": "1 - 30",
+       "period": null
+      },
+      {
+       "column_key": "1",
+       "text": "5.00",
+       "amount": "5.00",
+       "currency": "USD",
+       "unit": null,
+       "entity_id": null,
+       "label": "31 - 60",
+       "period": null
+      },
+      {
+       "column_key": "2",
+       "text": null,
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": "61 - 90",
+       "period": null
+      },
+      {
+       "column_key": "3",
+       "text": null,
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": "91 and over",
+       "period": null
+      },
+      {
+       "column_key": "total",
+       "text": "15.00",
+       "amount": "15.00",
+       "currency": "USD",
+       "unit": null,
+       "entity_id": null,
+       "label": "Total",
+       "period": null
+      }
+     ],
+     "scope": null,
+     "covers": null
+    },
+    {
+     "row_id": "1",
+     "parent_row_id": null,
+     "row_type": "data",
+     "depth": 0,
+     "group": null,
+     "cells": [
+      {
+       "column_key": "vendor",
+       "text": "Example Vendor B",
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": "2",
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "current",
+       "text": null,
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": "Current",
+       "period": null
+      },
+      {
+       "column_key": "0",
+       "text": "7.00",
+       "amount": "7.00",
+       "currency": "USD",
+       "unit": null,
+       "entity_id": null,
+       "label": "1 - 30",
+       "period": null
+      },
+      {
+       "column_key": "1",
+       "text": null,
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": "31 - 60",
+       "period": null
+      },
+      {
+       "column_key": "2",
+       "text": null,
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": "61 - 90",
+       "period": null
+      },
+      {
+       "column_key": "3",
+       "text": null,
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": "91 and over",
+       "period": null
+      },
+      {
+       "column_key": "total",
+       "text": "7.00",
+       "amount": "7.00",
+       "currency": "USD",
+       "unit": null,
+       "entity_id": null,
+       "label": "Total",
+       "period": null
+      }
+     ],
+     "scope": null,
+     "covers": null
+    },
+    {
+     "row_id": "2.summary",
+     "parent_row_id": null,
+     "row_type": "section_summary",
+     "depth": 0,
+     "group": "GrandTotal",
+     "cells": [
+      {
+       "column_key": "vendor",
+       "text": "TOTAL",
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "current",
+       "text": "10.00",
+       "amount": "10.00",
+       "currency": "USD",
+       "unit": null,
+       "entity_id": null,
+       "label": "Current",
+       "period": null
+      },
+      {
+       "column_key": "0",
+       "text": "7.00",
+       "amount": "7.00",
+       "currency": "USD",
+       "unit": null,
+       "entity_id": null,
+       "label": "1 - 30",
+       "period": null
+      },
+      {
+       "column_key": "1",
+       "text": "5.00",
+       "amount": "5.00",
+       "currency": "USD",
+       "unit": null,
+       "entity_id": null,
+       "label": "31 - 60",
+       "period": null
+      },
+      {
+       "column_key": "2",
+       "text": "0.00",
+       "amount": "0.00",
+       "currency": "USD",
+       "unit": null,
+       "entity_id": null,
+       "label": "61 - 90",
+       "period": null
+      },
+      {
+       "column_key": "3",
+       "text": "0.00",
+       "amount": "0.00",
+       "currency": "USD",
+       "unit": null,
+       "entity_id": null,
+       "label": "91 and over",
+       "period": null
+      },
+      {
+       "column_key": "total",
+       "text": "22.00",
+       "amount": "22.00",
+       "currency": "USD",
+       "unit": null,
+       "entity_id": null,
+       "label": "Total",
+       "period": null
+      }
+     ],
+     "scope": "GrandTotal",
+     "covers": "upstream_section"
+    }
+   ],
+   "count": 3,
+   "upstream_row_count": 3,
+   "upstream_cell_count": 21,
+   "upstream_partial": false,
+   "upstream_no_report_data": false,
+   "client_truncated": false,
+   "completeness": "unknown",
+   "anomalies": [],
+   "disclosures": [],
+   "parameters_sent": [],
+   "accounting_method_sent": null,
+   "accounting_method_source": null,
+   "capabilities_checked": [],
+   "accounts_payable": "available",
+   "note": "These reports publish no row total and no documented cap signal, so completeness is 'unknown' unless something in this result establishes otherwise (an anomaly or a local trim make it 'partial'). Section totals are QuickBooks's stated figures, reported as stated; 'scope' names what each total covers. An empty rows array means this response carried no rows, never that the company has none. parameters_sent lists what this server sent; only some parameters are echoed by the report."
+  }
+ },
+ "run_report": {
+  "result": {
+   "summary": "TrialBalance: 3 rows returned; completeness unknown.",
+   "entity": "acme_main",
+   "environment": "sandbox",
+   "display_name_from_registry": "Acme Main",
+   "realm_id_last4": "0001",
+   "request_started_at": "<varies>",
+   "fetched_at": "<varies>",
+   "tool": "run_report",
+   "report": "TrialBalance",
+   "report_name": "TrialBalance",
+   "side": null,
+   "detail": null,
+   "start_period": "2026-01-01",
+   "end_period": "2026-06-30",
+   "currency": "USD",
+   "report_basis": "Accrual",
+   "summarize_columns_by": "Total",
+   "date_macro": "this calendar year-to-date",
+   "date_macro_sent": null,
+   "resolved_start": null,
+   "resolved_end": null,
+   "resolution_basis": null,
+   "columns": [
+    {
+     "index": 0,
+     "key": "account",
+     "title": "",
+     "type": "Account",
+     "leaf_key": null,
+     "parent_title": null,
+     "period_start": null,
+     "period_end": null,
+     "synthetic_key": true,
+     "entity_type": null,
+     "entity_id": null,
+     "entity_total": false,
+     "admitted_by": "label_position"
+    },
+    {
+     "index": 1,
+     "key": "debit",
+     "title": "Debit",
+     "type": "Money",
+     "leaf_key": null,
+     "parent_title": null,
+     "period_start": null,
+     "period_end": null,
+     "synthetic_key": true,
+     "entity_type": null,
+     "entity_id": null,
+     "entity_total": false,
+     "admitted_by": "title"
+    },
+    {
+     "index": 2,
+     "key": "credit",
+     "title": "Credit",
+     "type": "Money",
+     "leaf_key": null,
+     "parent_title": null,
+     "period_start": null,
+     "period_end": null,
+     "synthetic_key": true,
+     "entity_type": null,
+     "entity_id": null,
+     "entity_total": false,
+     "admitted_by": "title"
+    }
+   ],
+   "excluded_column_keys": [],
+   "rows": [
+    {
+     "row_id": "0",
+     "parent_row_id": null,
+     "row_type": "data",
+     "depth": 0,
+     "group": null,
+     "cells": [
+      {
+       "column_key": "account",
+       "text": "Example Checking",
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": "1",
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "debit",
+       "text": "100.00",
+       "amount": "100.00",
+       "currency": "USD",
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "credit",
+       "text": null,
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      }
+     ],
+     "scope": null,
+     "covers": null
+    },
+    {
+     "row_id": "1",
+     "parent_row_id": null,
+     "row_type": "data",
+     "depth": 0,
+     "group": null,
+     "cells": [
+      {
+       "column_key": "account",
+       "text": "Example Payable",
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": "3",
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "debit",
+       "text": null,
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "credit",
+       "text": "100.00",
+       "amount": "100.00",
+       "currency": "USD",
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      }
+     ],
+     "scope": null,
+     "covers": null
+    },
+    {
+     "row_id": "2.summary",
+     "parent_row_id": null,
+     "row_type": "section_summary",
+     "depth": 0,
+     "group": "GrandTotal",
+     "cells": [
+      {
+       "column_key": "account",
+       "text": "TOTAL",
+       "amount": null,
+       "currency": null,
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "debit",
+       "text": "100.00",
+       "amount": "100.00",
+       "currency": "USD",
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      },
+      {
+       "column_key": "credit",
+       "text": "100.00",
+       "amount": "100.00",
+       "currency": "USD",
+       "unit": null,
+       "entity_id": null,
+       "label": null,
+       "period": null
+      }
+     ],
+     "scope": "GrandTotal",
+     "covers": "upstream_section"
+    }
+   ],
+   "count": 3,
+   "upstream_row_count": 3,
+   "upstream_cell_count": 9,
+   "upstream_partial": false,
+   "upstream_no_report_data": false,
+   "client_truncated": false,
+   "completeness": "unknown",
+   "anomalies": [],
+   "disclosures": [],
+   "parameters_sent": [
+    "accounting_method"
+   ],
+   "accounting_method_sent": "Accrual",
+   "accounting_method_source": "company_report_basis",
+   "capabilities_checked": [],
+   "accounts_payable": null,
+   "note": "These reports publish no row total and no documented cap signal, so completeness is 'unknown' unless something in this result establishes otherwise (an anomaly or a local trim make it 'partial'). Section totals are QuickBooks's stated figures, reported as stated; 'scope' names what each total covers. An empty rows array means this response carried no rows, never that the company has none. parameters_sent lists what this server sent; only some parameters are echoed by the report."
+  }
+ },
+ "summarize_vendor_payments": {
+  "result": {
+   "entity": "acme_main",
+   "environment": "sandbox",
+   "display_name_from_registry": "Acme Main",
+   "realm_id_last4": "0001",
+   "request_started_at": "<varies>",
+   "fetched_at": "<varies>",
+   "year": 2025,
+   "date_basis": "TxnDate",
+   "currency_basis": null,
+   "sources": [
+    {
+     "source": "Purchase",
+     "walked": true,
+     "reason": null
+    },
+    {
+     "source": "BillPayment",
+     "walked": true,
+     "reason": null
+    },
+    {
+     "source": "JournalEntry",
+     "walked": true,
+     "reason": "review only; never summed"
+    }
+   ],
+   "accounts_payable": "available",
+   "excluded_payment_types": [],
+   "vendors": [
+    {
+     "vendor_id": "7",
+     "display_name": "Example Vendor",
+     "active": true,
+     "candidate_non_card_amount": "100.00",
+     "candidate_card_amount": "0.00",
+     "payment_count": 1,
+     "sources": [
+      "Purchase"
+     ],
+     "card_detail_withheld": null
+    }
+   ],
+   "needs_review": {
+    "no_payee": [],
+    "journal_entry_vendor_lines": []
+   },
+   "unclassified": [],
+   "excluded_summary": {},
+   "rows": [
+    {
+     "source": "Purchase",
+     "transaction_id": "42",
+     "txn_date": "2025-03-01",
+     "vendor_id": "7",
+     "vendor_name": "Example Vendor",
+     "payment_type": "Cash",
+     "is_card": false,
+     "amount": "100.00",
+     "doc_number": "00123",
+     "currency": null
+    }
+   ],
+   "deduplication_note": "Rows are deduplicated by source and id, so one record read twice across a page boundary is counted once. The same economic payment recorded under two different ids -- for example a Purchase and a BillPayment for one real payment -- is NOT detected here and would be counted twice.",
+   "interpretation_note": "Candidate totals for cross-checking against a bank ledger. Payment type is an accounting signal, not evidence that money settled or that any tax rule applies. No threshold is applied and no upper bound is claimed.",
+   "walk_started_at": "<varies>",
+   "walk_finished_at": "<varies>",
+   "consistency": "non_snapshot"
+  }
+ },
+ "list_reference_data": {
+  "result": {
+   "entity": "acme_main",
+   "environment": "sandbox",
+   "display_name_from_registry": "Acme Main",
+   "realm_id_last4": "0001",
+   "request_started_at": "<varies>",
+   "fetched_at": "<varies>",
+   "count": 1,
+   "truncated": false,
+   "duplicates_dropped": 0,
+   "pages_walked": 1,
+   "walk_started_at": "<varies>",
+   "walk_finished_at": "<varies>",
+   "consistency": "non_snapshot",
+   "kind": "items",
+   "query_entity": "Item",
+   "feature": null,
+   "feature_enabled": null,
+   "feature_note": null,
+   "documentation_derived": false,
+   "rows": [
+    {
+     "id": "9",
+     "name": "Example Item",
+     "fully_qualified_name": null,
+     "active": null,
+     "type": "Service",
+     "sku": "SKU-001",
+     "description": null,
+     "purchase_description": null,
+     "taxable": null,
+     "unit_price": 10.0,
+     "purchase_cost": null,
+     "qty_on_hand": null,
+     "track_qty_on_hand": null,
+     "inv_start_date": null,
+     "sub_item": null,
+     "level": 0,
+     "parent": null,
+     "class_ref": null,
+     "income_account": null,
+     "expense_account": null,
+     "asset_account": null,
+     "metadata": null
+    }
+   ]
+  }
+ },
+ "list_attachments": {
+  "result": {
+   "entity": "acme_main",
+   "environment": "sandbox",
+   "display_name_from_registry": "Acme Main",
+   "realm_id_last4": "0001",
+   "request_started_at": "<varies>",
+   "fetched_at": "<varies>",
+   "count": 2,
+   "truncated": false,
+   "duplicates_dropped": 0,
+   "pages_walked": 1,
+   "walk_started_at": "<varies>",
+   "walk_finished_at": "<varies>",
+   "consistency": "non_snapshot",
+   "rows": [
+    {
+     "id": "5000",
+     "file_name": "receipt-example.pdf",
+     "content_type": "application/pdf",
+     "size": 35,
+     "note": "Example note",
+     "category": "Receipt",
+     "tag": "example",
+     "refs": [
+      {
+       "entity_type": "Purchase",
+       "entity_id": "611",
+       "include_on_send": false
+      }
+     ],
+     "created_at": "2026-01-01T00:00:00-08:00",
+     "last_updated_at": "2026-02-01T00:00:00-08:00"
+    },
+    {
+     "id": "5001",
+     "file_name": null,
+     "content_type": null,
+     "size": null,
+     "note": "Example standalone note",
+     "category": null,
+     "tag": null,
+     "refs": [
+      {
+       "entity_type": "Bill",
+       "entity_id": "70",
+       "include_on_send": null
+      }
+     ],
+     "created_at": "2026-01-03T00:00:00-08:00",
+     "last_updated_at": "2026-01-03T00:00:00-08:00"
+    }
+   ],
+   "transaction_type": null,
+   "transaction_id": null,
+   "download_available": true,
+   "download_note": "get_attachment is enabled and a download host is pinned."
+  }
+ },
+ "get_attachment": {
+  "result": {
+   "entity": "acme_main",
+   "environment": "sandbox",
+   "display_name_from_registry": "Acme Main",
+   "realm_id_last4": "0001",
+   "request_started_at": "<varies>",
+   "fetched_at": "<varies>",
+   "attachable": {
+    "id": "5000",
+    "file_name": "receipt-example.pdf",
+    "content_type": "application/pdf",
+    "size": 35,
+    "note": "Example note",
+    "category": "Receipt",
+    "tag": "example",
+    "refs": [
+     {
+      "entity_type": "Purchase",
+      "entity_id": "611",
+      "include_on_send": false
+     }
+    ],
+    "created_at": "2026-01-01T00:00:00-08:00",
+    "last_updated_at": "2026-02-01T00:00:00-08:00"
+   },
+   "content_type": "application/pdf",
+   "bytes": 35,
+   "base64_length": 48,
+   "sha256": "a580a4a92ef8d5c28ba07d43410bd8bdd0ea470461593dc7e5fbb354174098b9",
+   "download_host": "127.0.0.1",
+   "redirects_followed": 0,
+   "resource_uri": "qbo://acme_main/attachable/5000",
+   "note": "Two blocks: this metadata as text and as the structured content, then the file as an embedded blob resource, base64-encoded, at resource_uri. The bytes were checked against the recorded content type's own signature and capped; sha256 is over the raw bytes."
+  },
+  "resource": {
+   "uri": "qbo://acme_main/attachable/5000",
+   "sha256": "a580a4a92ef8d5c28ba07d43410bd8bdd0ea470461593dc7e5fbb354174098b9"
+  }
+ },
+ "list_changes": {
+  "result": {
+   "entity": "acme_main",
+   "environment": "sandbox",
+   "display_name_from_registry": "Acme Main",
+   "realm_id_last4": "0001",
+   "request_started_at": "<varies>",
+   "fetched_at": "<varies>",
+   "since": "<varies>",
+   "types": [
+    "Vendor"
+   ],
+   "objects": [
+    {
+     "entity_type": "Vendor",
+     "id": "7",
+     "status": null,
+     "last_updated_time": "2026-09-01T00:00:00Z",
+     "row": {
+      "id": "7",
+      "display_name": "Example Vendor",
+      "tax_id_on_file": null,
+      "tax_id_on_file_reason": "the TaxIdentifier field was not returned for this vendor. That can mean the connected user lacks permission to see it, not that no tax id is recorded, so neither answer can be given.",
+      "metadata": {
+       "last_updated_time": "2026-09-01T00:00:00Z"
+      }
+     }
+    }
+   ],
+   "upstream_object_count": 1,
+   "returned_count": 1,
+   "truncated": false,
+   "possibly_truncated": false,
+   "completeness": "complete",
+   "completeness_reason": "upstream returned 1 objects, below the shared 1000-object cap, and all were returned.",
+   "uncertain_types": [],
+   "checkpoint_safe": true,
+   "note": "A possibly incomplete response is NOT a safe synchronization checkpoint. The 1000-object cap is shared across every requested type, so saturation makes every type in this response uncertain. Re-running a query on a modification timestamp cannot recover deletions beyond retention, so it is not an equivalent fallback."
+  }
+ }
+}

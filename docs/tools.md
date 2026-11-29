@@ -25,6 +25,24 @@ Conventions every tool shares:
 - Every tool that returns text from a company file says in its description
   that the data can reach the AI client's model provider and that the text
   is untrusted input.
+- In display text (names, memos, notes, descriptions, report text, file names
+  and this server's own sentences), control characters other than tab and line
+  feed, format characters, the line and paragraph separators, unpaired
+  surrogates and tag code points arrive as `\uXXXX` or `\UXXXXXXXX` escapes with
+  lowercase hex digits, and a field over 4,000 code points is cut and named in
+  `truncated_fields` on the object holding it; a `summary` and a query
+  `statement` are escaped and never cut. A result counts both in
+  `truncated_field_count` and `escaped_characters`, each present only above zero,
+  first in the text after any summary. Ids, keys, amounts, dates and the
+  selectors a later call takes (document numbers, SKUs, payment-method names,
+  and a report's selector, code, flag and text-only measure cells) are never
+  changed: a result holding one with a disallowed code point, or over 1,000 code
+  points, is withheld whole with fixed text naming the field. An escaped display
+  value isn't a canonical selector, so for a display search (`run_query`'s name
+  filters, `list_transactions`' `memo`) use the original text, or an id where the
+  tool takes one. A consumer that enumerates the projected fields of an open
+  query or change row skips the three metadata names; only `truncated_fields`
+  can appear there. A number that overflows or isn't finite reads as missing.
 - In the published schema every parameter has a description, every
   `YYYY-MM-DD` argument declares `format: date`, and every tool carries
   `readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`
@@ -99,7 +117,8 @@ derived from them (`class_tracking`, `department_tracking`, `inventory`,
 which compares the company's name with the registry's exact `display_name`
 before any other read. On a mismatch this tool returns the name QuickBooks
 reports, so the registry can be corrected, with the difference class and a note
-quoting the registry's name. Every other tool refuses and names neither.
+that gives the repair first and quotes the registry's name last. Every other tool
+refuses and names neither.
 
 ## `list_accounts`
 
@@ -205,7 +224,8 @@ and `Time Charge` rows have no route here.
 
 `entity`, `transaction_type` (one of Bill, BillPayment, CreditMemo, Deposit,
 Invoice, JournalEntry, Payment, Purchase, PurchaseOrder, RefundReceipt,
-SalesReceipt, Transfer, VendorCredit), `id`. One read by id through the
+SalesReceipt, Transfer, VendorCredit), `id` (may not contain a backslash). One
+read by id through the
 query endpoint, projected with its lines: amounts, dates, document number,
 party and account references, tax references (`TaxCodeRef`,
 `TxnTaxCodeRef`, `TaxRateRef`), `CurrencyRef`, the linked transactions and
@@ -220,8 +240,11 @@ card details (`CreditChargeInfo`).
 nothing else: no field lists, no subqueries, no comments, no second
 statement, at most 4,000 characters. The parser consumes the whole input,
 checks every field and operator against the entity's filterable and
-sortable tables, and rebuilds a canonical statement, which it returns as
-`statement`; the entity name is always sent in its canonical case.
+sortable tables, and rebuilds a canonical statement and returns a display of it
+as `statement`, with disallowed code points in a literal shown escaped; the entity
+name is always sent in its canonical case. A quoted value may not contain a
+backslash; `\'` is this server's only escape ([api-findings.md](api-findings.md),
+item 20). LIKE's `%` is unaffected.
 `ORDERBY Id` is refused: Intuit's change log says production stopped on
 2026-01-27, though sandbox still honours it.
 Served entities: Account, Attachable, Bill, BillPayment, Class, CreditMemo,
@@ -241,7 +264,8 @@ only: Intuit's read-only `POST /query` is deliberately not used.
 
 ## `summarize_vendor_payments`
 
-`entity`, `year` (calendar year), `vendor?` (one vendor id), `include_card?`
+`entity`, `year` (calendar year), `vendor?` (one vendor id; may not contain a
+backslash), `include_card?`
 (default `true`: shows card detail rows; card totals are reported either
 way), `detail?` (`summary` or `rows`). Walks Purchase and BillPayment for
 the year by `TxnDate` (`date_basis`), and JournalEntry lines touching a
@@ -280,8 +304,8 @@ modification time is not an equivalent fallback: it cannot see deletions.
 
 Every report tool returns the same envelope (`ReportEnvelope`):
 
-- `summary` first: one sentence; begins `PARTIAL RESULT` whenever any anomaly
-  exists.
+- `summary` first, and it can span several sentences; begins `PARTIAL RESULT`
+  whenever any anomaly exists or a text field was cut.
 - `columns`: the published LEAF columns, each with its `key` (identity in this
   result), `leaf_key` (the ColKey as declared, or null), `title`, `type`,
   `parent_title` for a nested column, `period_start`/`period_end` for a period
@@ -296,7 +320,11 @@ Every report tool returns the same envelope (`ReportEnvelope`):
   (`upstream_section`: the total QuickBooks computed over the whole section;
   `unknown` is kept for a response that signals a cap, and no report this
   server calls publishes one).
-- cells: `column_key`, verbatim `text`, `amount` (exact decimal, money,
+- cells: `column_key`, `text` (display text in most columns; in a data row under
+  a selector, code, flag or text-only measure column, such as `txn_type`,
+  `doc_num`, `pmt_mthd`, `Item/ItemSKU`, `currency`, a date, `account_type`,
+  `po_status` or `is_cleared`, an exact value, returned unchanged or not at all,
+  where a heading, subtotal or opening-balance label stays display text), `amount` (exact decimal, money,
   quantity and percent columns only; money also carries `currency`; a
   percent cell carries `unit: percent` and no currency; a column keyed
   `Quantity` is a quantity whatever its declared type (InventoryValuationSummary
@@ -628,7 +656,8 @@ routable through `get_transaction` for a served type, and `include_on_send`),
 `ThumbnailTempDownloadUri` (temporary signed URLs),
 `FileAccessUri` and `ThumbnailFileAccessUri` (full paths), `Lat`, `Long` and
 `PlaceName` never leave this process. `transaction_type` and `transaction_id`
-filter together or not at all, as the documented query does. The
+filter together or not at all, as the documented query does; `transaction_id`
+may not contain a backslash. The
 result says whether `get_attachment` is available on this server
 (`download_available`, `download_note`). An attachment can be linked to a
 different transaction type from the one it was entered on: in sandbox, one
@@ -638,7 +667,7 @@ linked to the resulting BillPayment ([api-findings.md](api-findings.md), item
 
 ## `get_attachment` (opt-in)
 
-`entity`, `attachable_id` (an id from `list_attachments`). Present only when the server was started with `--allow-documents` (or
+`entity`, `attachable_id` (an id from `list_attachments`; may not contain a backslash). Present only when the server was started with `--allow-documents` (or
 `QBO_ALLOW_DOCUMENTS=1`); the default surface is the eighteen tools above.
 It refuses before any request unless a storage host is pinned in
 `QBO_ATTACHMENT_HOSTS` (comma-separated, exact or `*.suffix`; or
@@ -651,8 +680,9 @@ the recorded content type and size whether it will fetch the file, and hands
 the temporary link to a separate download client:
 
 - no bearer, cookie or proxy authorization on any request; the client and
-  its transport read nothing from the environment (no proxy, CA file or TLS
-  key log), and the client never consults a cookie jar;
+  its transport take no proxy or CA file from the environment and switch TLS
+  key logging off (Python's ssl module can still open a file `SSLKEYLOGFILE`
+  names, and no secret reaches it), and the client never consults a cookie jar;
 - https on the default port to a pinned host only; an IP literal is never a
   pinned host; redirects are followed by this package, at most three hops,
   each destination put through the same policy first;
@@ -679,7 +709,9 @@ The result is two blocks: the metadata as a text block (and as the structured
 content: the attachable, `content_type`, `bytes`, `base64_length`, `sha256`,
 `download_host`, `redirects_followed`, `resource_uri`), then the file as an
 embedded blob resource at `resource_uri` with its MIME type. A refusal says
-which gate refused and names the host at most, never the signed URL. With the
+which gate refused and names the host at most, never the signed URL. A link whose
+path holds an encoded dot pair (`%2e%2e` in any letter case), or a segment that
+decodes to `.` or `..`, is refused. With the
 observed host pinned, a sandbox fetch on 2026-09-26 passed every gate, and the
 returned file matched, by sha256, the one attached in the QuickBooks UI. A deployment where
 a gate refuses can run on `list_attachments` alone.

@@ -3613,7 +3613,10 @@ MUTATIONS: tuple[Mutation, ...] = (
         edits=(
             ('        return os.open(path, flags | os.O_NOFOLLOW, mode)\n', '        return os.open(path, flags, mode)\n'),
         ),
-        families=('tests/test_store_lifecycle.py',),
+        families=(
+            'tests/test_store_lifecycle.py',
+            'tests/test_rate_limit_file.py::test_a_symlinked_lock_is_refused_at_admission',
+        ),
     ),
     Mutation(
         id='store-lock-inode-check',
@@ -5165,6 +5168,221 @@ MUTATIONS: tuple[Mutation, ...] = (
         ),
         families=("tests/test_token_store.py",),
     ),
+    # ---- where the store may live
+    Mutation(
+        id="store-sync-root-same-folder",
+        behaviour=(
+            "comparing a known sync root by file identity: without it a store reached "
+            "through a root that is a link to another folder is allowed"
+        ),
+        path=f"{SRC}/store.py",
+        edits=(
+            (
+                "        if found is not None and found in roots:\n",
+                "        if False:\n",
+            ),
+        ),
+        families=("tests/test_store_location.py::test_a_store_in_the_target_of_a_linked_sync_root_is_refused",),
+    ),
+    Mutation(
+        id="store-sync-root-any-case",
+        behaviour=(
+            "comparing a known sync root's name without regard to case: without it "
+            "~/dropbox passes on a case-insensitive volume"
+        ),
+        path=f"{SRC}/store.py",
+        edits=(
+            (
+                "    return tuple(part.casefold() for part in parts)\n",
+                "    return tuple(parts)\n",
+            ),
+        ),
+        families=(
+            "tests/test_store_location.py::test_a_sync_root_spelled_in_another_case_is_refused[dropbox]",
+            "tests/test_store_location.py::test_a_sync_root_spelled_in_another_case_is_refused[upper-dropbox]",
+            "tests/test_store_location.py::test_a_sync_root_spelled_in_another_case_is_refused[library-cloudstorage]",
+        ),
+    ),
+    Mutation(
+        id="store-sync-root-home-spelling",
+        behaviour=(
+            "comparing the home folder's own components without regard to case: "
+            "without it a root below /users/<me> passes"
+        ),
+        path=f"{SRC}/store.py",
+        edits=(
+            (
+                "        _folded(spelling[:split]) == _folded(anchor)\n",
+                "        spelling[:split] == anchor\n",
+            ),
+        ),
+        families=("tests/test_store_location.py::test_a_sync_root_below_a_home_spelled_in_another_case_is_refused",),
+    ),
+    Mutation(
+        id="store-home-alias-suffix",
+        behaviour=(
+            "comparing what lies below another spelling of the home folder, found by its "
+            "identity: without it a root that doesn't exist yet passes under that spelling"
+        ),
+        path=f"{SRC}/store.py",
+        edits=(
+            (
+                "            if identities.known(Path(*parts[:depth])) == home_identity:\n",
+                "            if False:\n",
+            ),
+        ),
+        families=("tests/test_store_location.py::test_a_missing_sync_root_below_another_spelling_of_home_is_refused",),
+    ),
+    Mutation(
+        id="store-home-alias-documents",
+        behaviour=(
+            "making Desktop or Documents below another spelling of the home folder a "
+            "candidate for its iCloud Drive entry: without it a store there passes"
+        ),
+        path=f"{SRC}/store.py",
+        edits=(
+            (
+                "    if any(suffix[:1] == (name,) for suffix in _below_home(spellings, home_identity, identities)):\n",
+                "    if False:\n",
+            ),
+        ),
+        families=(
+            "tests/test_store_location.py::test_a_home_folder_below_another_spelling_of_home_is_refused_by_its_entry[documents]",
+            "tests/test_store_location.py::test_a_home_folder_below_another_spelling_of_home_is_refused_by_its_entry[desktop]",
+        ),
+    ),
+    Mutation(
+        id="store-supplied-spelling-kept",
+        behaviour=(
+            "checking the store path as supplied as well as resolved: without it "
+            "~/Documents linked to a differently named folder passes"
+        ),
+        path=f"{SRC}/store.py",
+        edits=(
+            (
+                "    _refuse_icloud_folders((supplied, resolved), home, homes, home_identity, identities)\n",
+                "    _refuse_icloud_folders((resolved,), home, homes, home_identity, identities)\n",
+            ),
+        ),
+        families=("tests/test_store_location.py::test_documents_linked_to_a_differently_named_folder_is_refused_by_its_entry",),
+    ),
+    Mutation(
+        id="store-icloud-desktop-documents",
+        behaviour=(
+            "refusing ~/Desktop and ~/Documents when iCloud Drive holds an entry of that "
+            "name: without it a store there passes"
+        ),
+        path=f"{SRC}/store.py",
+        edits=(
+            (
+                "    for folder in _ICLOUD_HOME_FOLDERS:\n",
+                "    for folder in ():\n",
+            ),
+        ),
+        families=(
+            "tests/test_store_location.py::test_an_icloud_documents_entry_of_any_kind_refuses_documents[folder]",
+            "tests/test_store_location.py::test_an_icloud_documents_entry_of_any_kind_refuses_documents[link]",
+            "tests/test_store_location.py::test_an_icloud_documents_entry_of_any_kind_refuses_documents[dangling]",
+            "tests/test_store_location.py::test_an_icloud_documents_entry_of_any_kind_refuses_documents[file]",
+            "tests/test_store_location.py::test_an_icloud_desktop_entry_refuses_desktop",
+            "tests/test_store_location.py::test_a_missing_documents_folder_with_its_entry_present_is_refused",
+            "tests/test_store_location.py::test_an_entry_left_after_the_feature_is_turned_off_still_refuses",
+        ),
+    ),
+    Mutation(
+        id="store-icloud-candidate-same-folder",
+        behaviour=(
+            "comparing a folder named Desktop or Documents with the home folder's by "
+            "identity: without it the same folder under another path passes"
+        ),
+        path=f"{SRC}/store.py",
+        edits=(
+            (
+                "    if own in seen:\n",
+                "    if False:\n",
+            ),
+        ),
+        families=("tests/test_store_location.py::test_a_folder_named_documents_with_the_documents_identity_is_refused_by_its_entry",),
+    ),
+    Mutation(
+        id="store-icloud-probe-only-candidates",
+        behaviour=(
+            "reading the iCloud Drive entries only for a store that may be in Desktop or "
+            "Documents: without it every store open reads them"
+        ),
+        path=f"{SRC}/store.py",
+        edits=(
+            (
+                "        if _icloud_candidate(folder, spellings, home, homes, home_identity, identities):\n",
+                "        if True:\n",
+            ),
+        ),
+        families=("tests/test_store_location.py::test_an_ordinary_path_reads_nothing_about_desktop_or_documents",),
+    ),
+    Mutation(
+        id="store-icloud-marker-unreadable-refused",
+        behaviour=(
+            "refusing when a candidate's iCloud Drive entry can't be read: without it an "
+            "unreadable entry counts as no entry"
+        ),
+        path=f"{SRC}/store.py",
+        edits=(
+            (
+                "    except (FileNotFoundError, NotADirectoryError):  # no entry, or no folder to hold one\n",
+                "    except OSError:  # no entry, or no folder to hold one\n",
+            ),
+        ),
+        families=(
+            "tests/test_store_location.py::test_an_icloud_entry_that_cant_be_read_refuses_as_undetermined[documents]",
+            "tests/test_store_location.py::test_an_icloud_entry_that_cant_be_read_refuses_as_undetermined[desktop]",
+        ),
+    ),
+    Mutation(
+        id="store-icloud-identity-unreadable-refused",
+        behaviour=(
+            "refusing when a Desktop or Documents identity can't be read: without it an "
+            "unreadable identity counts as no identity"
+        ),
+        path=f"{SRC}/store.py",
+        edits=(
+            (
+                "    except (FileNotFoundError, NotADirectoryError):\n        return None\n",
+                "    except OSError:\n        return None\n",
+            ),
+        ),
+        families=(
+            "tests/test_store_location.py::test_an_identity_that_cant_be_read_refuses_as_undetermined[named-folder]",
+            "tests/test_store_location.py::test_an_identity_that_cant_be_read_refuses_as_undetermined[home-documents]",
+        ),
+    ),
+    Mutation(
+        id="store-resolution-errors-refused",
+        behaviour=(
+            "refusing a store location that can't be resolved: without it a link loop, "
+            "a denied read or an I/O error counts as a folder that doesn't exist yet. "
+            "The native resolver and the component walk beside it each refuse, so both "
+            "are relaxed here"
+        ),
+        path=f"{SRC}/store.py",
+        edits=(
+            (
+                "    return os.path.realpath(path, strict=os.path.ALLOW_MISSING)\n",
+                "    return os.path.realpath(path, strict=False)\n",
+            ),
+            (
+                "    return isinstance(exc, FileNotFoundError)\n",
+                "    return True\n",
+            ),
+        ),
+        families=(
+            "tests/test_store_location_resolver.py::test_a_resolution_error_refuses_with_fixed_text[native-loop]",
+            "tests/test_store_location_resolver.py::test_a_resolution_error_refuses_with_fixed_text[native-eacces]",
+            "tests/test_store_location_resolver.py::test_a_resolution_error_refuses_with_fixed_text[native-eio]",
+            "tests/test_store_location_resolver.py::test_a_resolution_error_refuses_with_fixed_text[fallback-loop]",
+            "tests/test_store_location_resolver.py::test_a_resolution_error_refuses_with_fixed_text[fallback-eacces]",
+            "tests/test_store_location_resolver.py::test_a_resolution_error_refuses_with_fixed_text[fallback-eio]",
+        ),
+    ),
     # ---- an Intuit host only for its own environment
     Mutation(
         id="api-base-own-environment-startup",
@@ -5687,6 +5905,186 @@ MUTATIONS: tuple[Mutation, ...] = (
         path=f"{SRC}/netpolicy.py",
         edits=(("    context.keylog_filename = None\n", ""),),
         families=("tests/test_client_environment.py",),
+    ),
+    # ---- the trust store and the lock
+    Mutation(
+        id="deps-certifi-floor-declared",
+        behaviour=(
+            "the declared certifi floor: without it a resolving install can pick a "
+            "certifi that still trusts the withdrawn emSign root"
+        ),
+        path="pyproject.toml",
+        edits=(('  "certifi>=2026.10.19",\n', ""),),
+        families=(
+            "tests/test_repo_hygiene.py::test_pyproject_declares_python_the_dependency_ranges_and_the_build_backend",
+        ),
+    ),
+    Mutation(
+        id="deps-lock-certifi-floor",
+        behaviour="the locked certifi at or above the floor: a clone install gets the affected bundle back",
+        path="uv.lock",
+        edits=(('name = "certifi"\nversion = "2026.11.20"\n', 'name = "certifi"\nversion = "2026.7.22"\n'),),
+        families=("tests/test_trust_store.py::test_the_locked_certifi_meets_the_floor",),
+    ),
+    Mutation(
+        id="deps-lock-otel-floor",
+        behaviour="the locked opentelemetry-api at or above 1.45.2: the advisories on 1.44.0 come back",
+        path="uv.lock",
+        edits=(('name = "opentelemetry-api"\nversion = "1.45.2"\n', 'name = "opentelemetry-api"\nversion = "1.44.0"\n'),),
+        families=("tests/test_trust_store.py::test_the_locked_opentelemetry_api_meets_its_floor",),
+    ),
+    Mutation(
+        id="deps-lock-pyjwt-floor",
+        behaviour="the locked pyjwt at or above 2.15.0: the advisories on 2.14.0 come back",
+        path="uv.lock",
+        edits=(('name = "pyjwt"\nversion = "2.15.1"\n', 'name = "pyjwt"\nversion = "2.14.0"\n'),),
+        families=("tests/test_trust_store.py::test_the_locked_pyjwt_meets_its_floor",),
+    ),
+    Mutation(
+        id="deps-lock-project-requires-certifi",
+        behaviour=(
+            "the certifi floor in the project's locked metadata: the lock no longer records "
+            "the requirement the wheel declares, while its dependency edge stays"
+        ),
+        path="uv.lock",
+        edits=(('    { name = "certifi", specifier = ">=2026.10.19" },\n', ""),),
+        families=(
+            "tests/test_trust_store.py::test_the_projects_locked_requires_dist_carries_the_certifi_floor",
+        ),
+    ),
+    Mutation(
+        id="tls-withdrawn-root-left-out",
+        behaviour=(
+            "leaving a withdrawn root out of the client context: without it an older "
+            "certifi brings emSign ECC Root CA - G3 back into every client's trust"
+        ),
+        path=f"{SRC}/netpolicy.py",
+        edits=(("        if hashlib.sha256(der).hexdigest() not in WITHDRAWN_ROOT_SHA256:\n", "        if True:\n"),),
+        families=(
+            "tests/test_trust_store.py::test_a_withdrawn_root_is_left_out_of_every_context_by_its_fingerprint[a-b-isolated_tls]",
+            "tests/test_trust_store.py::test_a_withdrawn_root_is_left_out_of_every_context_by_its_fingerprint[a-b-c-isolated_tls]",
+        ),
+    ),
+    Mutation(
+        id="tls-withdrawn-root-listed",
+        behaviour="the withdrawn list naming G3's SHA-256 exactly: one wrong digit lists nothing real",
+        path=f"{SRC}/netpolicy.py",
+        edits=(
+            (
+                '        "86a1ecba089c4a8d3bbe2734c612ba341d813e043cf9e8a862cd5c57a36bbe6b",\n',
+                '        "96a1ecba089c4a8d3bbe2734c612ba341d813e043cf9e8a862cd5c57a36bbe6b",\n',
+            ),
+        ),
+        families=(
+            "tests/test_withdrawn_root_list.py::test_the_withdrawn_list_is_exactly_the_emsign_g3_fingerprint",
+        ),
+    ),
+    Mutation(
+        id="tls-empty-bundle-refused",
+        behaviour=(
+            "refusing a bundle with nothing left: without it an empty cadata reaches the "
+            "standard library, which then trusts the system store or SSL_CERT_FILE"
+        ),
+        path=f"{SRC}/netpolicy.py",
+        edits=(("    if not kept:\n", "    if False:\n"),),
+        families=(
+            "tests/test_trust_store.py::test_a_bundle_outside_the_contract_is_refused_before_any_client_context[fully-listed-valid-roots]",
+        ),
+    ),
+    Mutation(
+        id="tls-malformed-bundle-refused",
+        behaviour=(
+            "refusing a block OpenSSL can't load: without it a damaged bundle is quietly "
+            "trimmed to the blocks that load"
+        ),
+        path=f"{SRC}/netpolicy.py",
+        edits=(
+            (
+                "        if loaded is None:\n            raise NetworkPolicyViolation(_TRUST_BUNDLE_REFUSED)\n",
+                "        if loaded is None:\n            continue\n",
+            ),
+        ),
+        families=(
+            "tests/test_trust_store.py::test_a_bundle_outside_the_contract_is_refused_before_any_client_context[no-certificate-after-a-valid-ca]",
+            "tests/test_trust_store.py::test_a_bundle_outside_the_contract_is_refused_before_any_client_context[truncated-der-after-a-valid-ca]",
+        ),
+    ),
+    Mutation(
+        id="tls-block-is-one-ca",
+        behaviour=(
+            "each block loading as one CA whose DER is the whole block: a count alone "
+            "admits a block holding the same CA twice"
+        ),
+        path=f"{SRC}/netpolicy.py",
+        edits=(("        if loaded != [der]:\n", "        if len(loaded) != 1:\n"),),
+        families=(
+            "tests/test_trust_store.py::test_a_bundle_outside_the_contract_is_refused_before_any_client_context[same-ca-twice-alone]",
+            "tests/test_trust_store.py::test_a_bundle_outside_the_contract_is_refused_before_any_client_context[same-ca-twice-after-a-valid-ca]",
+        ),
+    ),
+    Mutation(
+        id="tls-base64-strict",
+        behaviour=(
+            "strict base64 in a block: Python's default decoder discards punctuation, so "
+            "a block reads as other bytes than it holds"
+        ),
+        path=f"{SRC}/netpolicy.py",
+        edits=(("        return base64.b64decode(compact, validate=True)\n", "        return base64.b64decode(compact)\n"),),
+        families=(
+            "tests/test_trust_store.py::test_a_bundle_outside_the_contract_is_refused_before_any_client_context[base64-punctuation-alone]",
+            "tests/test_trust_store.py::test_a_bundle_outside_the_contract_is_refused_before_any_client_context[base64-punctuation-after-a-valid-ca]",
+        ),
+    ),
+    Mutation(
+        id="tls-pem-framing-strict",
+        behaviour=(
+            "strict PEM framing: material outside a block, such as a stray closing "
+            "marker, would be skipped instead of refusing the bundle"
+        ),
+        path=f"{SRC}/netpolicy.py",
+        edits=(
+            (
+                '            elif line.strip(_ASCII_WHITESPACE) and not line.startswith("#"):\n'
+                "                return None\n",
+                '            elif line.strip(_ASCII_WHITESPACE) and not line.startswith("#"):\n'
+                "                continue\n",
+            ),
+        ),
+        families=(
+            "tests/test_trust_store.py::test_a_bundle_outside_the_contract_is_refused_before_any_client_context[stray-closing-marker-after-a-valid-ca]",
+        ),
+    ),
+    # ---- encoded dot segments
+    Mutation(
+        id="netpolicy-encoded-markers-any-case",
+        behaviour=(
+            "matching encoded markers on a lower-cased copy: without it a mixed-case "
+            "%2e%2E pair passes the encoded-separator check"
+        ),
+        path=f"{SRC}/netpolicy.py",
+        edits=(('    path_only = raw_path.split("?", 1)[0].lower()\n', '    path_only = raw_path.split("?", 1)[0]\n'),),
+        families=(
+            "tests/test_url_dot_segments.py::test_a_mixed_case_encoded_dot_pair_is_an_encoded_separator[attachment-lower-then-upper]",
+            "tests/test_url_dot_segments.py::test_a_mixed_case_encoded_dot_pair_is_an_encoded_separator[accounting-lower-then-upper]",
+        ),
+    ),
+    Mutation(
+        id="netpolicy-encoded-dot-segment",
+        behaviour=(
+            "judging a segment by the dots it decodes to: compared raw, %2e and .%2e "
+            "pass as ordinary segments"
+        ),
+        path=f"{SRC}/netpolicy.py",
+        edits=(
+            (
+                '    if any(segment.replace("%2e", ".") in (".", "..") for segment in segments):\n',
+                '    if any(segment in (".", "..") for segment in segments):\n',
+            ),
+        ),
+        families=(
+            "tests/test_url_dot_segments.py::test_a_segment_that_decodes_to_dots_is_a_traversal[attachment-single-lower]",
+            "tests/test_url_dot_segments.py::test_a_segment_that_decodes_to_dots_is_a_traversal[accounting-single-lower]",
+        ),
     ),
     # ---- refusals repeat no caller value
     Mutation(
@@ -7076,7 +7474,7 @@ MUTATIONS: tuple[Mutation, ...] = (
         path=f"{SRC}/tools_data.py",
         edits=(
             (
-                """                            admitted_by=c.admitted_by,\n""",
+                """                        admitted_by=c.admitted_by,\n""",
                 "",
             ),
         ),
@@ -7363,6 +7761,572 @@ MUTATIONS: tuple[Mutation, ...] = (
             ),
         ),
         families=("tests/test_repo_hygiene.py",),
+    ),
+    # ---- a backslash inside a query literal ------------------------------------
+    Mutation(
+        id="query-literal-backslash-refused",
+        behaviour=(
+            "refusing a backslash inside a query literal: without it a literal ending in "
+            "a backslash may not close where this parser thinks, if Intuit reads \\\\ otherwise"
+        ),
+        path=f"{SRC}/query_grammar.py",
+        edits=(
+            (
+                "            if nxt == \"\\\\\":\n"
+                "                raise QueryError(\n"
+                "                    f\"a backslash is not allowed inside a literal (position {index}); \"\n"
+                "                    f\"this server's only escape is \\\\' for an apostrophe\"\n"
+                "                )\n"
+                "            if nxt != \"'\":\n",
+                "            if nxt not in (\"'\", \"\\\\\"):\n",
+            ),
+        ),
+        families=("tests/test_query_backslash.py::test_the_parser_refuses_a_backslash_inside_a_literal",),
+    ),
+    Mutation(
+        id="escape-literal-backslash-refused",
+        behaviour="the single renderer refusing a backslash, so no later caller can render one",
+        path=f"{SRC}/query_grammar.py",
+        edits=(
+            (
+                "    if \"\\\\\" in value:\n"
+                "        raise QueryError(\n"
+                "            \"a backslash is not allowed in a value sent to QuickBooks; \"\n"
+                "            \"this server's only escape is \\\\' for an apostrophe\"\n"
+                "        )\n"
+                "    return value.replace(\"'\", \"\\\\'\")\n",
+                "    return value.replace(\"'\", \"\\\\'\")\n",
+            ),
+        ),
+        families=("tests/test_query_backslash.py::test_escape_literal_refuses_a_backslash",),
+    ),
+    Mutation(
+        id="get-transaction-id-checked-first",
+        behaviour="get_transaction refusing a backslash in its id before readiness or any request",
+        path=f"{SRC}/tools_data.py",
+        edits=(
+            (
+                "            id_literal = checked_literal(str(id), \"id\")\n\n            session.ensure_ready(target)\n",
+                "\n            session.ensure_ready(target)\n            id_literal = checked_literal(str(id), \"id\")\n",
+            ),
+        ),
+        families=(
+            "tests/test_query_backslash.py::test_each_id_taking_tool_refuses_a_backslash_before_any_request[get_transaction]",
+        ),
+    ),
+    Mutation(
+        id="list-attachments-id-checked-first",
+        behaviour="list_attachments refusing a backslash in its transaction_id before readiness or any request",
+        path=f"{SRC}/tools_attachments.py",
+        edits=(
+            (
+                "            id_literal = checked_literal(str(transaction_id).strip(), \"transaction_id\") if canonical else None\n\n"
+                "            session.ensure_ready(target)\n",
+                "\n            session.ensure_ready(target)\n"
+                "            id_literal = checked_literal(str(transaction_id).strip(), \"transaction_id\") if canonical else None\n",
+            ),
+        ),
+        families=(
+            "tests/test_query_backslash.py::test_each_id_taking_tool_refuses_a_backslash_before_any_request[list_attachments]",
+        ),
+    ),
+    Mutation(
+        id="get-attachment-id-checked-first",
+        behaviour="get_attachment refusing a backslash in its attachable_id before readiness or any request",
+        path=f"{SRC}/tools_attachments.py",
+        edits=(
+            (
+                "            id_literal = checked_literal(str(attachable_id).strip(), \"attachable_id\")\n\n"
+                "            session.ensure_ready(target)\n",
+                "\n            session.ensure_ready(target)\n"
+                "            id_literal = checked_literal(str(attachable_id).strip(), \"attachable_id\")\n",
+            ),
+        ),
+        families=(
+            "tests/test_query_backslash.py::test_each_id_taking_tool_refuses_a_backslash_before_any_request[get_attachment]",
+        ),
+    ),
+    Mutation(
+        id="vendor-payments-vendor-checked-first",
+        behaviour="summarize_vendor_payments refusing a backslash in its vendor before readiness or any request",
+        path=f"{SRC}/tools_data.py",
+        edits=(
+            (
+                "            vendor_literal = checked_literal(str(vendor), \"vendor\") if vendor else None\n\n"
+                "            ready = session.ensure_ready(target)\n",
+                "\n            ready = session.ensure_ready(target)\n"
+                "            vendor_literal = checked_literal(str(vendor), \"vendor\") if vendor else None\n",
+            ),
+        ),
+        families=(
+            "tests/test_query_backslash.py::test_each_id_taking_tool_refuses_a_backslash_before_any_request[summarize_vendor_payments]",
+        ),
+    ),
+    # ---- the rate-limit lock refuses a symbolic link ------------------------------
+    Mutation(
+        id="ratelimit-lock-nofollow",
+        behaviour=(
+            "the rate limiter's lock refusing a symbolic link: without it a planted link "
+            "is followed and its target created"
+        ),
+        path=f"{SRC}/limits.py",
+        edits=(
+            (
+                "        fd = _open_nofollow(self.lock_path, os.O_CREAT | os.O_RDWR, 0o600)\n",
+                "        fd = os.open(self.lock_path, os.O_CREAT | os.O_RDWR, 0o600)\n",
+            ),
+        ),
+        families=(
+            "tests/test_rate_limit_file.py::test_a_symlinked_lock_is_refused_at_admission",
+            "tests/test_rate_limit_file.py::test_a_symlinked_lock_sends_nothing_through_the_client",
+        ),
+    ),
+    # ---- company-file text in results ------------------------------------------
+    Mutation(
+        id='text-pass-in-dump',
+        behaviour='the text pass in dump(): without it company text reaches the model raw',
+        path=f"{SRC}/envelopes.py",
+        edits=(
+            ('    return harden(envelope.model_dump(mode="json"), envelope)\n', '    return envelope.model_dump(mode="json")\n'),
+        ),
+        families=(
+            'tests/test_text_in_results.py::test_invisible_characters_in_a_name_arrive_as_escapes_and_a_long_description_is_cut_over_stdio',
+        ),
+    ),
+    Mutation(
+        id='text-pass-runs-once',
+        behaviour='one text pass per result: a second would escape an escape',
+        path=f"{SRC}/envelopes.py",
+        edits=(
+            ('    return harden(envelope.model_dump(mode="json"), envelope)\n', '    return harden(harden(envelope.model_dump(mode="json"), envelope), envelope)\n'),
+        ),
+        families=(
+            'tests/test_untrusted_text.py::test_the_pass_runs_once_per_result_and_never_before_one_exists',
+        ),
+    ),
+    Mutation(
+        id='text-escape-applied',
+        behaviour='escaping disallowed code points in display text',
+        path=f"{SRC}/untrusted_text.py",
+        edits=(
+            ('    return _DISALLOWED.sub(substitute, text), count\n', '    return text, count\n'),
+        ),
+        families=(
+            'tests/test_text_in_results.py::test_invisible_characters_in_a_name_arrive_as_escapes_and_a_long_description_is_cut_over_stdio',
+            'tests/test_untrusted_text.py::test_4000_tag_characters_become_40000_characters_with_no_cut',
+        ),
+    ),
+    Mutation(
+        id='text-escape-c1',
+        behaviour='escaping the C1 controls',
+        path=f"{SRC}/untrusted_text.py",
+        edits=(
+            ('    (0x007F, 0x009F),\n', '    (0x007F, 0x007F),\n'),
+        ),
+        families=(
+            'tests/test_untrusted_text.py::test_each_boundary_is_substituted_through_the_pass[U+009F]',
+        ),
+    ),
+    Mutation(
+        id='text-escape-tag-block',
+        behaviour='escaping the whole tag block, reserved code points included',
+        path=f"{SRC}/untrusted_text.py",
+        edits=(
+            ('    (0xE0000, 0xE007F),\n', ''),
+        ),
+        families=(
+            'tests/test_untrusted_text.py::test_each_boundary_is_substituted_through_the_pass[U+E0000]',
+            'tests/test_untrusted_text.py::test_each_boundary_is_substituted_through_the_pass[U+E003F]',
+        ),
+    ),
+    Mutation(
+        id='text-escape-surrogates',
+        behaviour='escaping unpaired surrogates, which no JSON writer can serialize',
+        path=f"{SRC}/untrusted_text.py",
+        edits=(
+            ('    (0xD800, 0xDFFF),\n', ''),
+        ),
+        families=(
+            'tests/test_untrusted_text.py::test_each_boundary_is_substituted_through_the_pass[U+D800]',
+            'tests/test_untrusted_text.py::test_each_boundary_is_substituted_through_the_pass[U+DFFF]',
+            'tests/test_text_in_results.py::test_a_lone_surrogate_in_a_company_name_arrives_escaped_and_the_session_keeps_working',
+        ),
+    ),
+    Mutation(
+        id='text-escape-line-separators',
+        behaviour='escaping the line and paragraph separators',
+        path=f"{SRC}/untrusted_text.py",
+        edits=(
+            ('    (0x2028, 0x202E),\n', '    (0x202A, 0x202E),\n'),
+        ),
+        families=(
+            'tests/test_untrusted_text.py::test_both_separators_are_escaped[line-separator]',
+            'tests/test_untrusted_text.py::test_both_separators_are_escaped[paragraph-separator]',
+        ),
+    ),
+    Mutation(
+        id='text-escape-range-interior',
+        behaviour='escaping every interior member of a range',
+        path=f"{SRC}/untrusted_text.py",
+        edits=(
+            ('    (0x2066, 0x206F),\n', '    (0x2066, 0x2069),\n    (0x206B, 0x206F),\n'),
+        ),
+        families=(
+            'tests/test_untrusted_text.py::test_the_table_holds_exactly_the_24_ranges',
+            'tests/test_untrusted_text.py::test_each_boundary_is_substituted_through_the_pass[U+206A]',
+        ),
+    ),
+    Mutation(
+        id='text-escape-lowercase-hex',
+        behaviour="the escape's hex digits in lower case, as documented",
+        path=f"{SRC}/untrusted_text.py",
+        edits=(
+            ('        return f"\\\\u{code:04x}"\n', '        return f"\\\\u{code:04X}"\n'),
+            ('    return f"\\\\U{code:08x}"\n', '    return f"\\\\U{code:08X}"\n'),
+        ),
+        families=(
+            'tests/test_untrusted_text.py::test_4000_tag_characters_become_40000_characters_with_no_cut',
+            'tests/test_untrusted_text.py::test_each_boundary_is_substituted_through_the_pass[U+200B]',
+            'tests/test_escape_vectors.py::test_every_vector_is_escaped_as_expected_in_a_display_field',
+            'tests/test_escape_vectors.py::test_every_vector_is_escaped_as_expected_in_a_field_never_cut',
+            'tests/test_escape_vectors.py::'
+            'test_every_vector_is_escaped_as_expected_alone_and_a_second_escape_changes_nothing',
+        ),
+    ),
+    Mutation(
+        id='text-tab-lf-kept',
+        behaviour='tab and line feed kept as they are',
+        path=f"{SRC}/untrusted_text.py",
+        edits=(
+            ('    (0x0000, 0x0008),\n', '    (0x0000, 0x0008),\n    (0x0009, 0x000A),\n'),
+        ),
+        families=(
+            'tests/test_text_in_results.py::test_tab_line_feed_and_escape_like_text_arrive_unchanged[tab]',
+            'tests/test_text_in_results.py::test_tab_line_feed_and_escape_like_text_arrive_unchanged[line-feed]',
+        ),
+    ),
+    Mutation(
+        id='text-field-cap',
+        behaviour='the 4,000 code-point cut on display text',
+        path=f"{SRC}/untrusted_text.py",
+        edits=(
+            ('        was_cut = cut and len(value) > MAX_TEXT_CHARS\n', '        was_cut = False\n'),
+        ),
+        families=(
+            'tests/test_text_in_results.py::test_invisible_characters_in_a_name_arrive_as_escapes_and_a_long_description_is_cut_over_stdio',
+            'tests/test_untrusted_text.py::test_display_text_is_cut_at_4000_code_points[4001]',
+        ),
+    ),
+    Mutation(
+        id='text-cut-before-escape',
+        behaviour='cutting before escaping, so a cut never splits an escape',
+        path=f"{SRC}/untrusted_text.py",
+        edits=(
+            ('        kept = value[:MAX_TEXT_CHARS] if was_cut else value\n        escaped, count = escape_text(kept)\n', '        escaped, count = escape_text(value)\n        escaped = escaped[:MAX_TEXT_CHARS] if was_cut else escaped\n'),
+        ),
+        families=(
+            'tests/test_untrusted_text.py::test_a_tag_character_at_the_cut_is_kept_escaped_and_the_field_marked_cut',
+        ),
+    ),
+    Mutation(
+        id='text-cut-listed',
+        behaviour='naming each cut field in truncated_fields',
+        path=f"{SRC}/untrusted_text.py",
+        edits=(
+            ('            marker.append(name)\n', ''),
+        ),
+        families=(
+            'tests/test_untrusted_text.py::test_a_cut_item_of_a_list_is_named_with_its_index',
+            'tests/test_untrusted_text.py::test_display_text_is_cut_at_4000_code_points[4001]',
+        ),
+    ),
+    Mutation(
+        id='text-marker-innermost',
+        behaviour='the cut named on the innermost object holding it',
+        path=f"{SRC}/untrusted_text.py",
+        edits=(
+            ('            marker = cuts_here\n', '            marker = parent_cuts if parent_cuts is not None else cuts_here\n'),
+        ),
+        families=(
+            'tests/test_untrusted_text.py::test_the_marker_goes_on_the_innermost_object_holding_the_cut_value',
+        ),
+    ),
+    Mutation(
+        id='text-count-cuts',
+        behaviour="the result's count of cut fields",
+        path=f"{SRC}/untrusted_text.py",
+        edits=(
+            ('        for name, count in (("truncated_field_count", state.cuts), ("escaped_characters", state.escapes))\n', '        for name, count in (("escaped_characters", state.escapes),)\n'),
+        ),
+        families=(
+            'tests/test_untrusted_text.py::test_counts_are_absent_at_zero_and_each_sets_only_its_own',
+        ),
+    ),
+    Mutation(
+        id='text-count-escapes',
+        behaviour="the result's count of escaped code points",
+        path=f"{SRC}/untrusted_text.py",
+        edits=(
+            ('        for name, count in (("truncated_field_count", state.cuts), ("escaped_characters", state.escapes))\n', '        for name, count in (("truncated_field_count", state.cuts),)\n'),
+        ),
+        families=(
+            'tests/test_untrusted_text.py::test_counts_are_absent_at_zero_and_each_sets_only_its_own',
+            'tests/test_untrusted_text.py::test_a_tag_character_at_the_cut_is_kept_escaped_and_the_field_marked_cut',
+        ),
+    ),
+    Mutation(
+        id='text-counts-first',
+        behaviour='the counts first in the result, after any summary',
+        path=f"{SRC}/untrusted_text.py",
+        edits=(
+            ('    return {**counts, **hardened}\n', '    return {**hardened, **counts}\n'),
+        ),
+        families=(
+            'tests/test_untrusted_text.py::test_the_counts_come_first_in_the_pass_and_after_the_summary_in_a_result',
+        ),
+    ),
+    Mutation(
+        id='text-summary-uncut',
+        behaviour='a summary, which carries the partial-result disclosure, never cut',
+        path=f"{SRC}/untrusted_text.py",
+        edits=(
+            ('UNCUT_TEXT_KEYS: Final[frozenset[str]] = frozenset({"summary", "statement"})\n', 'UNCUT_TEXT_KEYS: Final[frozenset[str]] = frozenset({"statement"})\n'),
+        ),
+        families=(
+            'tests/test_untrusted_text.py::test_a_summary_and_a_statement_are_escaped_and_never_cut',
+        ),
+    ),
+    Mutation(
+        id='text-statement-uncut',
+        behaviour='a statement display never cut',
+        path=f"{SRC}/untrusted_text.py",
+        edits=(
+            ('UNCUT_TEXT_KEYS: Final[frozenset[str]] = frozenset({"summary", "statement"})\n', 'UNCUT_TEXT_KEYS: Final[frozenset[str]] = frozenset({"summary"})\n'),
+        ),
+        families=(
+            'tests/test_text_in_results.py::test_a_statement_display_over_4000_characters_is_never_cut',
+        ),
+    ),
+    Mutation(
+        id='text-cut-in-summary',
+        behaviour='a report summary opening with any cut',
+        path=f"{SRC}/untrusted_text.py",
+        edits=(
+            ('    if state.cuts and isinstance(hardened.get("summary"), str):\n        hardened["summary"] = summary_with_cut(hardened["summary"], state.cuts)\n', ''),
+        ),
+        families=(
+            'tests/test_text_in_results.py::test_a_report_summary_opens_with_a_cut_and_keeps_its_other_reasons[cut-only]',
+            'tests/test_text_in_results.py::test_a_report_summary_opens_with_a_cut_and_keeps_its_other_reasons[cut-and-anomaly]',
+            'tests/test_text_in_results.py::test_a_report_summary_opens_with_a_cut_and_keeps_its_other_reasons[cut-and-trim]',
+        ),
+    ),
+    Mutation(
+        id='text-exact-never-altered',
+        behaviour='an exact value never cut or escaped, returned unchanged or not at all',
+        path=f"{SRC}/untrusted_text.py",
+        edits=(
+            ('        if role == EXACT:\n', '        if False:\n'),
+        ),
+        families=(
+            'tests/test_text_in_results.py::test_an_amount_over_1000_digits_withholds_the_report',
+            'tests/test_text_in_results.py::test_two_ids_sharing_their_first_4000_code_points_are_both_withheld_never_a_prefix',
+        ),
+    ),
+    Mutation(
+        id='text-exact-unsafe-refused',
+        behaviour="an exact value that can't be returned unchanged withholds the result",
+        path=f"{SRC}/untrusted_text.py",
+        edits=(
+            ('    if len(value) > MAX_EXACT_CHARS or _DISALLOWED.search(value) is not None:\n', '    if False:\n'),
+        ),
+        families=(
+            'tests/test_text_in_results.py::test_an_amount_over_1000_digits_withholds_the_report',
+            'tests/test_text_in_results.py::test_an_unsafe_exact_field_withholds_the_result_with_its_path_and_no_value[transaction-id-disallowed]',
+        ),
+    ),
+    Mutation(
+        id='text-selector-exact',
+        behaviour='a payment-method name exact, since run_report filters on it',
+        path=f"{SRC}/untrusted_text.py",
+        edits=(
+            ('    ("PaymentMethodBlock", "name"): EXACT,\n', ''),
+        ),
+        families=(
+            'tests/test_text_in_results.py::test_a_selector_in_a_typed_row_with_a_disallowed_code_point_withholds_the_result[payment-method-name]',
+        ),
+    ),
+    Mutation(
+        id='text-keys-checked',
+        behaviour='every key of a result checked as an exact value',
+        path=f"{SRC}/untrusted_text.py",
+        edits=(
+            ('            self.check_key(key, path, map_label=map_label)\n', ''),
+        ),
+        families=(
+            'tests/test_untrusted_text.py::test_an_unsafe_key_built_past_the_producer_is_refused_on_output',
+        ),
+    ),
+    Mutation(
+        id='text-classification-complete',
+        behaviour='a memo classified as display text',
+        path=f"{SRC}/untrusted_text.py",
+        edits=(
+            ('        "private_note",\n', ''),
+        ),
+        families=(
+            'tests/test_untrusted_text.py::test_every_string_leaf_of_every_model_has_its_pinned_role',
+            'tests/test_untrusted_text.py::test_the_two_literal_role_sets_are_disjoint_and_the_name_list_is_pinned',
+        ),
+    ),
+    Mutation(
+        id='text-metadata-declared',
+        behaviour='truncated_fields declared on every strict model, so a result carrying it validates',
+        path=f"{SRC}/envelopes.py",
+        edits=(
+            ('    truncated_fields: list[str] | None = Field(\n        default=None,\n        exclude=True,\n        description="Present only on an object where a display field was cut to 4,000 code "\n        "points: each cut field\'s name, or name[i] for an item of a list. The text kept is "\n        "the field\'s first 4,000 code points.",\n    )\n', ''),
+        ),
+        families=(
+            'tests/test_untrusted_text.py::test_the_published_schemas_accept_the_metadata_only_where_it_is_declared',
+        ),
+    ),
+    Mutation(
+        id='text-count-fields-declared',
+        behaviour='the two counts declared on every Intuit-backed result',
+        path=f"{SRC}/envelopes.py",
+        edits=(
+            ('    request_started_at: datetime\n    fetched_at: datetime\n    truncated_field_count: int | None = Field(\n        default=None, exclude=True, description=_TRUNCATED_FIELD_COUNT_DESCRIPTION\n    )\n    escaped_characters: int | None = Field(\n        default=None, exclude=True, description=_ESCAPED_CHARACTERS_DESCRIPTION\n    )\n', '    request_started_at: datetime\n    fetched_at: datetime\n'),
+        ),
+        families=(
+            'tests/test_untrusted_text.py::test_the_published_schemas_accept_the_metadata_only_where_it_is_declared',
+        ),
+    ),
+    Mutation(
+        id='free-text-disclosure-names-escapes',
+        behaviour='the tool descriptions saying how display text is escaped and cut',
+        path=f"{SRC}/tools.py",
+        edits=(
+            ('    " In display text, control characters other than tab and line feed, format "\n    "characters, the line and paragraph separators, unpaired surrogates and every "\n    "tag code point arrive as \\\\uXXXX or \\\\UXXXXXXXX escapes, and a field over 4,000 "\n    "code points, apart from a summary or statement, is cut and named in truncated_fields."\n', ''),
+        ),
+        families=(
+            'tests/test_text_in_results.py::test_every_company_text_tool_describes_the_escapes_over_stdio[default]',
+            'tests/test_text_in_results.py::test_every_company_text_tool_describes_the_escapes_over_stdio[documents-enabled]',
+        ),
+    ),
+    Mutation(
+        id='vendor-payments-key-collision-refused',
+        behaviour='two payee types never merged under one excluded_summary key',
+        path=f"{SRC}/vendor_payments.py",
+        edits=(
+            ('        if known is not None and known != origin:\n            raise ExactValueError(PAYEE_TYPE_COLLISION_TEXT, source=BINDING_SOURCE)\n', ''),
+        ),
+        families=(
+            'tests/test_text_in_results.py::test_two_payee_types_under_one_key_withhold_the_vendor_summary[case-variants-one-page]',
+        ),
+    ),
+    Mutation(
+        id='vendor-payments-key-checked-where-built',
+        behaviour='an excluded_summary key checked as an exact value where it is built',
+        path=f"{SRC}/vendor_payments.py",
+        edits=(
+            ('        if not exact_value_ok(key):\n            raise ExactValueError(EXACT_KEY_TEXT, source=BINDING_SOURCE)\n', ''),
+        ),
+        families=(
+            'tests/test_untrusted_text.py::test_exclude_refuses_an_unsafe_key_a_collision_and_a_number_and_changes_nothing',
+        ),
+    ),
+    Mutation(
+        id='tool-errors-exact-value-branch',
+        behaviour='a withheld result naming only its own validated identity',
+        path=f"{SRC}/tools.py",
+        edits=(
+            ("    except ExactValueError as exc:\n        # A withheld result: the fixed body and at most one suffix, from the\n        # error's own identity source and checked again here, never through\n        # binding.name(), so an unsafe identity is never appended.\n        raise ToolError(redact(exc.body + exc.suffix(binding))) from None\n", ''),
+        ),
+        families=(
+            'tests/test_untrusted_text.py::test_a_post_dump_error_names_the_results_own_identity_or_none[short-safe]',
+            'tests/test_untrusted_text.py::test_a_binding_identity_the_rule_rejects_is_never_appended[65-characters]',
+            'tests/test_untrusted_text.py::test_a_binding_identity_the_rule_rejects_is_never_appended[final-line-feed]',
+        ),
+    ),
+    Mutation(
+        id='text-report-original-leaf',
+        behaviour="list_transactions handing the pass each column's original record",
+        path=f"{SRC}/tools_data.py",
+        edits=(
+            ('            envelope._column_records = column_records(flat.columns)\n', ''),
+        ),
+        families=(
+            'tests/test_untrusted_text.py::test_list_transactions_hands_the_pass_each_columns_original_record',
+        ),
+    ),
+    Mutation(
+        id='text-report-label-slot',
+        behaviour='a heading, subtotal or opening label in a date column treated as display text',
+        path=f"{SRC}/untrusted_text.py",
+        edits=(
+            ('        if row.row_type in LABEL_ROW_TYPES:\n', '        if False:\n'),
+        ),
+        families=(
+            'tests/test_text_in_results.py::test_a_label_in_a_date_column_is_display_text[account-heading]',
+            'tests/test_text_in_results.py::test_a_label_in_a_date_column_is_display_text[subtotal-caption]',
+        ),
+    ),
+    Mutation(
+        id='text-report-shape-admission-display',
+        behaviour='a column admitted by its shape treated as display text whatever its key',
+        path=f"{SRC}/untrusted_text.py",
+        edits=(
+            ('        if record.admitted_by in SHAPE_ADMISSIONS:\n            return DISPLAY\n', '        if record.admitted_by in SHAPE_ADMISSIONS and record.leaf not in REPORT_SELECTORS:\n            return DISPLAY\n'),
+        ),
+        families=(
+            'tests/test_text_in_results.py::test_a_period_column_keyed_currency_is_display_text',
+        ),
+    ),
+    Mutation(
+        id='text-report-data-codes',
+        behaviour="a report's account type kept exact, since the grammar filters on it",
+        path=f"{SRC}/untrusted_text.py",
+        edits=(
+            ('REPORT_DATA_CODES: Final[frozenset[str]] = frozenset({"account_type", "detail_acc_type", "po_status"})\n', 'REPORT_DATA_CODES: Final[frozenset[str]] = frozenset({"detail_acc_type", "po_status"})\n'),
+        ),
+        families=(
+            'tests/test_text_in_results.py::test_a_report_selector_code_or_text_only_measure_with_a_disallowed_code_point_withholds_the_report[account-list-account-type]',
+        ),
+    ),
+    Mutation(
+        id='vendor-payments-binding-validated',
+        behaviour='the vendor summary binding only an identity it can print',
+        path=f"{SRC}/tools_data.py",
+        edits=(
+            ('            if identity_suffix(target.key, target.environment) is not None:\n                bound.bind_checked(target)\n', '            bound.bind_checked(target)\n'),
+        ),
+        families=(
+            'tests/test_untrusted_text.py::test_the_vendor_summary_binds_only_an_identity_it_can_print[65-characters]',
+        ),
+    ),
+    Mutation(
+        id='projection-non-finite-unreadable',
+        behaviour="a number that overflows or isn't finite read as missing",
+        path=f"{SRC}/projections.py",
+        edits=(
+            ('    except (TypeError, ValueError, OverflowError):\n', '    except (TypeError, ValueError):\n'),
+            ('    return number if math.isfinite(number) else None\n', '    return number\n'),
+        ),
+        families=(
+            'tests/test_text_in_results.py::test_a_balance_that_overflows_or_isnt_finite_reads_as_missing_in_both_outputs[nan-text]',
+            'tests/test_text_in_results.py::test_a_balance_that_overflows_or_isnt_finite_reads_as_missing_in_both_outputs[oversized-integer]',
+        ),
+    ),
+    Mutation(
+        id='result-json-strict',
+        behaviour="a result's text block written as strict JSON, never with NaN or an infinity",
+        path=f"{SRC}/tools.py",
+        edits=(
+            ('        return json.dumps(payload, separators=(",", ":"), ensure_ascii=False, allow_nan=False)\n', '        return json.dumps(payload, separators=(",", ":"), ensure_ascii=False, allow_nan=True)\n'),
+        ),
+        families=(
+            'tests/test_untrusted_text.py::test_each_serializer_refuses_a_non_finite_number_with_fixed_text[ordinary]',
+            'tests/test_untrusted_text.py::test_each_serializer_refuses_a_non_finite_number_with_fixed_text[attachment]',
+        ),
     ),
 )
 

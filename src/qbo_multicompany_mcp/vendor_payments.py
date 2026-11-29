@@ -52,8 +52,17 @@ from decimal import Decimal, InvalidOperation
 from typing import Any, Final
 
 from .capabilities import Capabilities
-from .errors import CapabilityUnavailable, QboMcpError
+from .errors import (
+    BINDING_SOURCE,
+    EXACT_KEY_TEXT,
+    PAYEE_TYPE_COLLISION_TEXT,
+    PAYEE_TYPE_SOURCE_TEXT,
+    CapabilityUnavailable,
+    ExactValueError,
+    QboMcpError,
+)
 from .projections import as_str
+from .untrusted_text import exact_value_ok
 
 CENTS: Final = Decimal("0.01")
 
@@ -220,6 +229,18 @@ class Unclassified:
         }
 
 
+def _is_number(value: Any) -> bool:
+    """An integer or a float, never a boolean."""
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _origin_of(source: Any) -> tuple[str, Any]:
+    """The JSON type and value a payee-type key was built from: a string by
+    its original text, a boolean as its own type, so ``"True"`` and ``true``
+    are two origins."""
+    return ("boolean", source) if isinstance(source, bool) else ("string", str(source))
+
+
 @dataclass(slots=True)
 class Classification:
     rows: list[PaymentRow] = field(default_factory=list)
@@ -227,9 +248,32 @@ class Classification:
     unclassified: list[Unclassified] = field(default_factory=list)
     no_payee: list[str] = field(default_factory=list)
     excluded: dict[str, int] = field(default_factory=dict)
+    #: The origin that built each ``excluded`` key, so two different payee
+    #: types are never counted under one key.
+    origins: dict[str, tuple[str, Any]] = field(default_factory=dict)
 
-    def exclude(self, reason: str) -> None:
-        self.excluded[reason] = self.excluded.get(reason, 0) + 1
+    def exclude(self, key: str, source: Any) -> None:
+        """Count one Purchase under ``key``, built from the payee type
+        ``source`` as decoded.
+
+        The one result key built from upstream text, checked where it is
+        built, before the count changes: a numeric type is refused (ordinary
+        decoding can make two different numbers one float); the complete key,
+        prefix included, must be an exact value; and its origin must be the
+        one that built the key before. Any refusal withholds the result before
+        any total is returned. One classification serves every page and
+        source of the result.
+        """
+        if _is_number(source):
+            raise ExactValueError(PAYEE_TYPE_SOURCE_TEXT, source=BINDING_SOURCE)
+        if not exact_value_ok(key):
+            raise ExactValueError(EXACT_KEY_TEXT, source=BINDING_SOURCE)
+        origin = _origin_of(source)
+        known = self.origins.get(key)
+        if known is not None and known != origin:
+            raise ExactValueError(PAYEE_TYPE_COLLISION_TEXT, source=BINDING_SOURCE)
+        self.origins[key] = origin
+        self.excluded[key] = self.excluded.get(key, 0) + 1
 
 
 def _ref(row: Mapping[str, Any], key: str) -> tuple[str | None, str | None, str | None]:
@@ -254,6 +298,13 @@ def classify_purchase(row: Mapping[str, Any], out: Classification) -> None:
     reimbursements and customer refunds into vendor totals.
     """
     transaction_id = _id_of(row)
+    # The payee type as decoded, read before anything else: a number can't be
+    # told apart from another number once decoded to a float, so it withholds
+    # the summary whether or not the reference carries a usable value.
+    reference = row.get("EntityRef")
+    source_type = reference.get("type") if isinstance(reference, Mapping) else None
+    if _is_number(source_type):
+        raise ExactValueError(PAYEE_TYPE_SOURCE_TEXT, source=BINDING_SOURCE)
     vendor_id, vendor_name, entity_type = _ref(row, "EntityRef")
 
     if vendor_id is None:
@@ -265,7 +316,7 @@ def classify_purchase(row: Mapping[str, Any], out: Classification) -> None:
         )
         return
     if entity_type != "Vendor":
-        out.exclude(f"payee_is_{entity_type.lower()}")
+        out.exclude(f"payee_is_{entity_type.lower()}", source_type)
         return
 
     payment_type = row.get("PaymentType")

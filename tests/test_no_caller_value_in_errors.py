@@ -256,6 +256,29 @@ def test_no_refusal_on_the_published_surface_repeats_a_composed_value(
     assert refused >= 0.8 * len(calls), f"only {refused} of {len(calls)} calls were refused"
 
 
+#: The backslash refusals: each value carries the marker, so a
+#: refusal that repeated the caller's text would show it.
+BACKSLASH_CALLS = [
+    ("get_transaction", {"transaction_type": "Purchase", "id": f"{MARKER}\\"}),
+    ("list_attachments", {"transaction_type": "Purchase", "transaction_id": f"{MARKER}\\"}),
+    ("get_attachment", {"attachable_id": f"{MARKER}\\"}),
+    ("summarize_vendor_payments", {"year": 2025, "vendor": f"{MARKER}\\"}),
+    ("run_query", {"statement": f"SELECT * FROM Vendor WHERE DisplayName = '{MARKER}\\\\'"}),
+]
+
+
+@pytest.mark.parametrize(("tool", "arguments"), BACKSLASH_CALLS, ids=[call[0] for call in BACKSLASH_CALLS])
+def test_a_backslash_refusal_repeats_no_composed_value(
+    mock_settings, registry, credentials, actor, tool: str, arguments: dict[str, Any]
+) -> None:
+    """Each backslash refusal names its parameter or a position, never the
+    caller's value."""
+    server = _server(mock_settings, registry, credentials, actor)
+    text = _refusal(server, tool, {"entity": "acme_main", **arguments})
+    assert text is not None and "backslash" in text, f"{tool} answered or refused for another reason"
+    assert [value for value in COMPOSED if value in text] == []
+
+
 def test_the_sweeps_detector_sees_a_refusal_that_repeats_a_value() -> None:
     """A planted tool that repeats its argument must be reported: a check
     whose passing result is an absence is proven on a canary."""

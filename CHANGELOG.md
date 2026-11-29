@@ -1,5 +1,52 @@
 # Changelog
 
+## 0.1.3
+
+A security hardening release. From a clone, run `git pull` and `uv sync --frozen`, then restart your AI client; a
+keepalive your scheduler starts from the clone runs the new code on its next run. With `uvx`, change `@0.1.2` to
+`@0.1.3` in your client's command and in both auth commands. With pip, upgrade the package in the interpreter your
+client starts, check that certifi is 2026.10.19 or later, and restart the client.
+
+- TLS trust: `uv.lock` moves certifi from 2026.7.22 to 2026.11.20 (PYSEC-2026-4320, GHSA-6q48-6c7w-9gw2), and the
+  package requires certifi 2026.10.19 or later. The HTTP clients also leave out the emSign ECC Root CA - G3 root when
+  an older certifi is installed, and refuse to connect with a certificate bundle they can't read or that holds anything
+  other than complete CA certificates.
+- Locked SDK dependencies: opentelemetry-api 1.44.0 to 1.45.2 (GHSA-mf5v-w3w3-f6cg, GHSA-xcq7-p3pf-p88h) and pyjwt
+  2.14.0 to 2.15.1 (GHSA-42vr-xj54-vc7v, GHSA-x33g-cr3x-6449, PYSEC-2026-4141, PYSEC-2026-4183). This covers clone
+  installs; a pip or uvx install takes the versions the MCP SDK allows.
+- Token store location: the check for known cloud-sync folders ignores letter case and other spellings of the same
+  folder, and it refuses `~/Desktop` and `~/Documents` when iCloud Drive contains an entry of that name, or when that
+  can't be determined. It is a best-effort check. If 0.1.3 refuses your store's location, stop every process that uses
+  the store on every machine, move the whole folder to a local one, keeping its permissions, and point
+  `QBO_TOKEN_STORE`, `--token-store` and any scheduled keepalive at it. Moving a copy rotates no token; if another
+  machine used a synced copy, connect again.
+- Company-file text: control characters other than tab and line feed, format characters, the line and paragraph
+  separators, unpaired surrogates and tag code points arrive as `\uXXXX` or `\UXXXXXXXX` escapes, and a display field
+  over 4,000 code points is cut. A result says how many fields it cut (`truncated_field_count`) and how many characters
+  it escaped (`escaped_characters`); the object holding a cut field lists it in `truncated_fields`; a report's summary
+  opens with any cut. A cut field is shorter text, and it is separate from rows withheld, which `truncated` and
+  `client_truncated` report. Ids, keys, amounts and dates are never changed, and neither are the selectors a later
+  call takes, such as a `list_transactions` row's `doc_num`, an item's `sku` and the payment-method name on a
+  transaction or a JournalReport row, nor a report's codes and flags: a result whose exact value can't be returned
+  unchanged is withheld with a message naming the field, so one such value withholds the whole result, or the whole
+  report. A client that validates results against 0.1.2's output schemas sees the new fields as unknown keys.
+- `run_query`: a backslash inside a quoted value is refused, and so is a backslash in the ids `get_transaction`,
+  `list_attachments`, `get_attachment` and `summarize_vendor_payments` take, before any request. `\'` remains the
+  escape for an apostrophe.
+- The request policy refuses encoded dot segments, and encoded dot pairs in any letter case, so an attachment link
+  with one in its path is refused. The rate-limit lock file refuses a symbolic link, as the token store's lock does.
+- Numbers: an optional numeric field that already reads an unreadable value as missing, such as an account's
+  balance, an item's price or quantity, or a term's days, reads a value that overflows or isn't finite the same way,
+  so a result's text and structured forms agree.
+
+### Verified live in sandbox
+
+On 2026-11-29, this release's code, against two sandbox companies:
+
+- Every default tool on both companies, over real stdio: 18 listed, none failed.
+- `get_attachment`, with `--allow-documents` and the sandbox storage host pinned: the file came back, so the request
+  policy still admits Intuit's download links.
+
 ## 0.1.2
 
 A listing release: the server behaves as in 0.1.1. One tool description changed.

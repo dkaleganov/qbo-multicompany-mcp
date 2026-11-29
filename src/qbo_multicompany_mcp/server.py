@@ -54,7 +54,16 @@ checked immediately before it is sent.
 
 Results identify their source by entity key, environment and the last four
 digits of the realm id. No field this server builds carries the full realm id;
-free text from the company file is returned as it is.
+free text from the company file is returned as written, apart from control
+characters other than tab and line feed, format characters, the line and
+paragraph separators, unpaired surrogates and tag code points, which arrive as
+\\uXXXX or \\UXXXXXXXX escapes with lowercase hex digits, and display fields over
+4,000 code points, which are cut and named in truncated_fields; a summary and a
+query statement are never cut. Ids, keys, amounts, dates and selectors such as
+document numbers, SKUs and payment-method names are never changed; a result
+whose exact value can't be returned unchanged is withheld with a fixed error. A
+missing escaped_characters means nothing was escaped by this pass; literal
+backslash spellings can already be in the data.
 """
 
 

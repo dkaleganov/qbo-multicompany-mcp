@@ -56,7 +56,7 @@ from pathlib import Path
 from typing import Any, Final, Iterator
 
 from .errors import QboMcpError, StoreError
-from .store import _mkdir_private, write_atomic
+from .store import _mkdir_private, _open_nofollow, write_atomic
 
 #: Documented per-company-and-app rate.
 SHORT_WINDOW_SECONDS: Final = 1.0
@@ -216,7 +216,9 @@ class RateLimiter:
         # whichever of the two reaches it first, whatever the umask. A folder
         # that exists keeps its mode, the operator's.
         _mkdir_private(self.directory)
-        fd = os.open(self.lock_path, os.O_CREAT | os.O_RDWR, 0o600)
+        # A symbolic link planted at the lock's path is refused, as the
+        # store's own lock refuses one, before anything is read or recorded.
+        fd = _open_nofollow(self.lock_path, os.O_CREAT | os.O_RDWR, 0o600)
         deadline = self.clock() + timeout
         try:
             while True:

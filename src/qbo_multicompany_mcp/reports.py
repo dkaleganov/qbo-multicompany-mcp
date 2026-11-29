@@ -2026,7 +2026,7 @@ def disclosure_sentence(report: FlattenedReport, *, completeness: str) -> str:
     return (
         f"PARTIAL RESULT: this {report.report_name} report has {total} "
         f"anomal{'y' if total == 1 else 'ies'} ({breakdown}){trimmed}. Affected cells keep "
-        f"their original text and carry no amount, a row with the wrong cell count has "
+        f"their text and carry no amount, a row with the wrong cell count has "
         "its values withheld, and every one is listed in "
         f"'anomalies'; do not total the returned cells without reading it."
     )

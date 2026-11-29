@@ -29,7 +29,7 @@ import pytest
 
 from qbo_multicompany_mcp import limits
 from qbo_multicompany_mcp.client import AccountingClient
-from qbo_multicompany_mcp.errors import StartupError
+from qbo_multicompany_mcp.errors import StartupError, StoreError
 from qbo_multicompany_mcp.limits import RateLimited, RateLimiter, UpstreamThrottled, Window
 from qbo_multicompany_mcp.registry import load_registry
 
@@ -199,7 +199,9 @@ def test_the_file_is_written_the_way_the_store_writes(
     assert sorted(p.name for p in directory.iterdir()) == ["ratelimit.lock", "ratelimit.sandbox.json"]
 
 
-def test_a_symlink_at_the_state_path_is_replaced_never_followed(tmp_path: Path) -> None:
+def test_a_symlink_at_the_state_path_is_replaced_on_write(tmp_path: Path) -> None:
+    """The state read follows a link planted at the state file's path; this
+    proves the write replaces it."""
     directory = tmp_path / "state"
     directory.mkdir(mode=0o700)
     elsewhere = tmp_path / "elsewhere.json"
@@ -212,6 +214,91 @@ def test_a_symlink_at_the_state_path_is_replaced_never_followed(tmp_path: Path) 
     assert elsewhere.read_text(encoding="utf-8") == "{}", "the write followed the link"
     assert not limiter.state_path.is_symlink()
     assert _mode(limiter.state_path) == "0o600"
+
+
+LOCK_SYMLINK_TEXT = "ratelimit.lock is a symlink; the token store refuses symlinks"
+
+
+@pytest.mark.parametrize("target_exists", [False, True], ids=["missing-target", "existing-target"])
+def test_a_symlinked_lock_is_refused_at_admission(tmp_path: Path, target_exists: bool) -> None:
+    """A symbolic link at ratelimit.lock is refused when the limiter
+    admits a call, before anything is recorded, whether its target exists or not.
+
+    An ordinary open doesn't truncate, so the existing target's unchanged bytes
+    can't show the refusal on their own: the missing target staying missing,
+    and the state file never being written, do."""
+    directory = tmp_path / "state"
+    directory.mkdir(mode=0o700)
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    target = elsewhere / "lock-target"
+    if target_exists:
+        target.write_bytes(b"unrelated bytes\n")
+        os.chmod(target, 0o640)
+    limiter = _limiter(directory)
+    limiter.lock_path.symlink_to(target)
+
+    raised: BaseException | None = None
+    try:
+        limiter.acquire("acme_main")
+    except Exception as exc:  # noqa: BLE001 - asserted below, after the effects
+        raised = exc
+
+    if target_exists:
+        assert target.read_bytes() == b"unrelated bytes\n"
+        assert _mode(target) == "0o640"
+    else:
+        assert not target.exists(), "the limiter followed the link and created its target"
+    assert not limiter.state_path.exists(), "the call was recorded through a followed link"
+    assert limiter.lock_path.is_symlink(), "the planted link was replaced instead of refused"
+    assert isinstance(raised, StoreError), f"expected StoreError, got {type(raised).__name__}"
+    assert str(raised) == LOCK_SYMLINK_TEXT
+
+
+def test_a_symlinked_lock_sends_nothing_through_the_client(
+    settings, seeded_store, registry, tmp_path: Path
+) -> None:
+    """The client path: the refusal happens at admission, so the
+    fake sender records no send."""
+    target = tmp_path / "elsewhere-lock-target"
+    client, reached = _client(settings, seeded_store)
+    client.limiter.lock_path.symlink_to(target)
+
+    raised: BaseException | None = None
+    with client:
+        try:
+            client.get(registry["acme_main"], "query", params=QUERY)
+        except Exception as exc:  # noqa: BLE001 - asserted below, after the effects
+            raised = exc
+
+    assert reached == [], "a request was sent past a symlinked rate-limit lock"
+    assert not target.exists(), "the limiter followed the link and created its target"
+    assert isinstance(raised, StoreError), f"expected StoreError, got {type(raised).__name__}"
+    assert str(raised) == LOCK_SYMLINK_TEXT
+
+
+def test_two_limiters_take_turns_on_an_ordinary_lock(tmp_path: Path) -> None:
+    """Two limiters sharing an ordinary lock file still take turns.
+    While one holds the lock the other can't admit a call within its budget;
+    once it is released the other admits it. Deterministic: flock conflicts
+    between two separate opens, even in one process, and a zero budget never
+    sleeps."""
+    directory = tmp_path / "state"
+    first, second = _limiter(directory), _limiter(directory)
+
+    with first._locked(timeout=1.0):
+        assert first.lock_path.is_file() and not first.lock_path.is_symlink()
+        with pytest.raises(RateLimited, match="could not read the shared rate-limit state in time"):
+            second.acquire("acme_main", timeout=0.0)
+    second.acquire("acme_main")
+
+    with second._locked(timeout=1.0):
+        with pytest.raises(RateLimited, match="could not read the shared rate-limit state in time"):
+            first.acquire("acme_main", timeout=0.0)
+    first.acquire("acme_main")
+
+    document = json.loads(first.state_path.read_text(encoding="utf-8"))
+    assert len(document["entities"]["acme_main"]["calls"]) == 2
 
 
 # --------------------------------------------------------------------------

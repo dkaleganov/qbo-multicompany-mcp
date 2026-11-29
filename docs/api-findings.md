@@ -28,6 +28,7 @@ Numbers here come from sandbox sample data.
 | 17 | The attachment storage host and download | **Settled in sandbox**; production unobserved |
 | 18 | The refresh token's hard expiry | **Settled: reported on request; a refresh does not restart it** |
 | 19 | What production showed that sandbox did not | Three findings |
+| 20 | Does the query language read `\\` as an escaped backslash? | Open: not observed. Refused since 0.1.3 |
 
 ---
 
@@ -361,6 +362,25 @@ Observed 2026-09-28.
   and a made-up one gets HTTP 400, so there's no closed enum to pin. Every id
   seen in production was a run of digits, which is the rule this server applies
   to report id filters.
+
+## 20. A backslash inside a query literal: open
+
+This server's query grammar has one escape inside a quoted value: `\'` for an
+apostrophe. How Intuit's query language reads `\\` has not been observed. If it
+reads it otherwise than as one escaped backslash, a literal ending in a backslash
+would not close where this server's parser thinks it does.
+
+Since 0.1.3 a backslash anywhere inside a literal is refused before any request: in a
+`run_query` statement, and in the `id`, `transaction_id`, `attachable_id` and
+`vendor` values that `get_transaction`, `list_attachments`, `get_attachment` and
+`summarize_vendor_payments` put into a query. The cost is that no query can match a
+value holding a backslash; the report filters `docnum` and `memo` travel as URL
+parameters, outside any literal, and still accept one.
+
+A read-only probe would settle it: on a sandbox company with a vendor whose display
+name holds a backslash, entered by hand in QuickBooks, send the query for that name
+with the backslash doubled and with it single, outside this server, and see which, if
+either, returns the vendor. It hasn't been run.
 
 ---
 

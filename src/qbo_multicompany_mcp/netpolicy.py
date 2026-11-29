@@ -42,6 +42,8 @@ the guarantee actually lives.
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import ipaddress
 import json
 import queue
@@ -54,6 +56,7 @@ from enum import StrEnum
 from typing import Any, Final
 from urllib.parse import parse_qsl  # parsing only; carries no network capability
 
+import certifi
 import httpx
 
 from . import live_values
@@ -303,7 +306,9 @@ TOKEN_QUERY_KEYS: Final[frozenset[str]] = frozenset()
 
 _CREDENTIAL_HEADERS: Final = ("authorization", "cookie", "proxy-authorization")
 
-_ENCODED_PATH_MARKERS: Final = ("%2f", "%2F", "%5c", "%5C", "%00", "%2e%2e", "%2E%2E")
+#: Matched against a lower-cased copy of the path, so each one matches in any
+#: letter case (:func:`_check_url_shape`).
+_ENCODED_PATH_MARKERS: Final = ("%2f", "%5c", "%00", "%2e%2e")
 
 #: See :func:`_looks_synthetic`.
 _SYNTHETIC_CHARS: Final = re.compile(r"[a-z0-9-]+")
@@ -365,21 +370,166 @@ _WIRE_ONLY_HEADERS: Final = frozenset({"content-encoding", "content-length", "tr
 # The clients: built here, and reading nothing from the environment
 # --------------------------------------------------------------------------
 
+#: Roots certifi has withdrawn, by the SHA-256 of each certificate's DER.
+#: :func:`isolated_tls` leaves every one out, so an older certifi (a clone
+#: pulled without ``uv sync``, ``pip install --no-deps``, a distribution's own
+#: package) can't bring one back.
+WITHDRAWN_ROOT_SHA256: Final[frozenset[str]] = frozenset(
+    {
+        # emSign ECC Root CA - G3, whose intermediate CA keys were compromised
+        # (PYSEC-2026-4320, GHSA-6q48-6c7w-9gw2): in certifi from 2019.03.09,
+        # removed in 2026.10.18.
+        "86a1ecba089c4a8d3bbe2734c612ba341d813e043cf9e8a862cd5c57a36bbe6b",
+    }
+)
+
+_PEM_BEGIN: Final = "-----BEGIN CERTIFICATE-----"
+_PEM_END: Final = "-----END CERTIFICATE-----"
+
+#: ASCII whitespace: the only material removed inside a certificate block.
+_ASCII_WHITESPACE: Final = " \t\n\r\x0b\x0c"
+_WITHOUT_WHITESPACE: Final = str.maketrans("", "", _ASCII_WHITESPACE)
+
+#: The one text a refused trust bundle gets. It names no path, no certificate
+#: and no parser message, and it is raised outside any exception handler, so
+#: no parser exception travels with it either.
+_TRUST_BUNDLE_REFUSED: Final = (
+    "refusing TLS trust bundle: unable to load a complete set of permitted CA certificates"
+)
+
+
+def _strict_base64(body: str) -> bytes | None:
+    """A block's body decoded, or None: only ASCII whitespace is removed, and
+    every other character must be base64, padding included."""
+    compact = body.translate(_WITHOUT_WHITESPACE)
+    if not compact:
+        return None
+    try:
+        return base64.b64decode(compact, validate=True)
+    except ValueError:  # binascii.Error
+        return None
+
+
+def _certificate_blocks(text: str) -> list[bytes] | None:
+    """The decoded body of every certificate block in ``text``, in order.
+
+    certifi's layout is the contract: blank lines and ``#`` comment lines sit
+    between complete blocks, and each block is an exact BEGIN line, its base64
+    lines and the matching END line. Anything else gives None: other material
+    outside a block (a stray marker, another label, any other text), a marker
+    inside a block, a block left open, an empty or non-base64 body, or no
+    block at all. A line may end in CR LF.
+    """
+    blocks: list[bytes] = []
+    body: list[str] | None = None
+    for line in text.split("\n"):
+        line = line.removesuffix("\r")
+        if body is None:
+            if line == _PEM_BEGIN:
+                body = []
+            elif line.strip(_ASCII_WHITESPACE) and not line.startswith("#"):
+                return None
+        elif line == _PEM_END:
+            der = _strict_base64("".join(body))
+            if der is None:
+                return None
+            blocks.append(der)
+            body = None
+        elif line.startswith("-----"):
+            return None
+        else:
+            body.append(line)
+    if body is not None or not blocks:
+        return None
+    return blocks
+
+
+def _bundle_blocks() -> list[bytes] | None:
+    """The blocks of the file ``certifi.where()`` names now, read as ASCII.
+
+    Looked up through the module at each call, so the bundle is the one
+    installed when the client is built. None when the file can't be read,
+    isn't ASCII or breaks the block contract.
+    """
+    try:
+        with open(certifi.where(), "rb") as bundle:
+            raw = bundle.read()
+    except OSError:
+        return None
+    try:
+        text = raw.decode("ascii")
+    except UnicodeDecodeError:
+        return None
+    return _certificate_blocks(text)
+
+
+def _permitted_roots_pem() -> str:
+    """certifi's roots minus :data:`WITHDRAWN_ROOT_SHA256`, as PEM text.
+
+    Every block is checked before anything is kept: OpenSSL, the loader the
+    client uses, loads it alone into a new, empty context, and that context
+    must then hold exactly one CA whose DER is the whole block. So a block
+    holding no certificate, a truncated one, a second certificate or the same
+    one twice, trailing bytes, a non-CA or a different encoding refuses the
+    bundle. The verified DER is what is hashed and kept. The validation
+    context holds nothing else, is never configured for a connection or
+    returned, and opens no key log. An unreadable or emptied bundle refuses
+    too, with the same text, so an empty ``cadata`` is never passed on: the
+    standard library would read the default store and ``SSL_CERT_FILE`` for
+    one.
+    """
+    blocks = _bundle_blocks()
+    if blocks is None:
+        raise NetworkPolicyViolation(_TRUST_BUNDLE_REFUSED)
+    kept: list[str] = []
+    for der in blocks:
+        validation = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        try:
+            validation.load_verify_locations(cadata=der)
+        except ssl.SSLError:
+            loaded = None
+        else:
+            loaded = validation.get_ca_certs(binary_form=True)
+        # Two refusals, each raised outside the handler: a block OpenSSL
+        # can't load, and one that isn't exactly one CA.
+        if loaded is None:
+            raise NetworkPolicyViolation(_TRUST_BUNDLE_REFUSED)
+        if loaded != [der]:
+            raise NetworkPolicyViolation(_TRUST_BUNDLE_REFUSED)
+        if hashlib.sha256(der).hexdigest() not in WITHDRAWN_ROOT_SHA256:
+            kept.append(ssl.DER_cert_to_PEM_cert(der))
+    if not kept:
+        raise NetworkPolicyViolation(_TRUST_BUNDLE_REFUSED)
+    return "".join(kept)
+
 
 def isolated_tls() -> ssl.SSLContext:
-    """TLS for every client this package builds: certifi's roots, no key log.
+    """TLS for every client this package builds: certifi's roots minus a
+    short withdrawn list, no revocation list, no key log.
 
-    The roots are httpx's own default with ``trust_env`` off -- certifi's
-    bundle, never a file or directory ``SSL_CERT_FILE`` or ``SSL_CERT_DIR``
-    names (httpx 0.28.1, ``_config.py:34-40``). The standard library's
-    ``ssl.create_default_context`` also reads ``SSLKEYLOGFILE``, whatever
-    httpx is told, unless the interpreter ignores the environment; a session
-    whose secrets are in that file is readable, bearer and client secret
-    included, by anyone holding the file and a capture of the traffic. So the
-    key log is switched off here. The standard library has already opened the
-    file by then, writing its comment header; no secret reaches it.
+    The roots are certifi's bundle, read when the client is built, minus the
+    roots in :data:`WITHDRAWN_ROOT_SHA256`. Every block in the bundle is first
+    checked as one complete CA certificate, and a bundle that can't be read,
+    holds anything else or has nothing left raises
+    :class:`NetworkPolicyViolation` before any client context exists. No
+    revocation list is loaded.
+
+    The context is the standard library's own default, given the kept roots
+    as ``cadata``: the call httpx 0.28.1 makes with ``trust_env`` off
+    (``_config.py:34-40``), with a filtered bundle. So each Python keeps its
+    defaults (hostname check, ``CERT_REQUIRED``, TLS 1.2 or later, and from
+    3.13 strict and partial-chain verification), and a nonempty ``cadata``
+    never takes the default-certificates path that reads ``SSL_CERT_FILE``
+    and ``SSL_CERT_DIR``.
+
+    ``ssl.create_default_context`` also reads ``SSLKEYLOGFILE``, unless the
+    interpreter ignores the environment; a session whose secrets are in that
+    file is readable, bearer and client secret included, by anyone holding
+    the file and a capture of the traffic. So the key log is switched off
+    here. Python's ssl module can already have opened the file by then,
+    writing its comment header; no secret reaches it.
     """
-    context = httpx.create_ssl_context(trust_env=False)
+    context = ssl.create_default_context(cadata=_permitted_roots_pem())
     context.keylog_filename = None
     return context
 
@@ -585,7 +735,11 @@ def _check_url_shape(request: httpx.Request) -> None:
         raise NetworkPolicyViolation(f"scheme {url.scheme!r} is not permitted")
 
     raw_path = request.url.raw_path.decode("ascii", "replace")
-    path_only = raw_path.split("?", 1)[0]
+    # Every check below reads a lower-cased copy of the raw path before "?",
+    # so an encoded marker matches in any letter case and a segment is judged
+    # by the dots it decodes to. The request and its URL are never rewritten:
+    # what is sent is what was checked. "%25" and the query are left alone.
+    path_only = raw_path.split("?", 1)[0].lower()
 
     for marker in _ENCODED_PATH_MARKERS:
         if marker in path_only:
@@ -593,7 +747,7 @@ def _check_url_shape(request: httpx.Request) -> None:
     if "//" in path_only:
         raise NetworkPolicyViolation("URL path carries an empty segment")
     segments = path_only.split("/")
-    if any(segment in (".", "..") for segment in segments):
+    if any(segment.replace("%2e", ".") in (".", "..") for segment in segments):
         raise NetworkPolicyViolation("URL path carries a traversal segment")
 
 

@@ -190,12 +190,13 @@ def test_active_in_true_false_is_the_documented_inactive_form() -> None:
 # --------------------------------------------------------------------------
 
 
-def test_backslash_is_escaped_before_the_apostrophe() -> None:
-    """The other order would re-escape the backslash just inserted, turning
-    O'Brien into O\\\\'Brien."""
+def test_an_apostrophe_is_escaped_and_a_backslash_is_refused() -> None:
+    """``\\'`` is the only escape; a value holding a backslash is refused,
+    never doubled (docs/api-findings.md, item 20)."""
     assert escape_literal("O'Brien") == "O\\'Brien"
-    assert escape_literal("a\\b") == "a\\\\b"
-    assert escape_literal("a\\'b") == "a\\\\\\'b"
+    for value in ("a\\b", "a\\'b"):
+        with pytest.raises(QueryError, match="a backslash is not allowed"):
+            escape_literal(value)
 
 
 def test_an_apostrophe_survives_a_round_trip() -> None:
@@ -206,7 +207,7 @@ def test_an_apostrophe_survives_a_round_trip() -> None:
 
 def test_the_statement_is_url_encoded_exactly_once() -> None:
     statement = parse(
-        "SELECT * FROM Vendor WHERE DisplayName = 'O\\'Brien \\\\ Co'"
+        "SELECT * FROM Vendor WHERE DisplayName = 'O\\'Brien & Co'"
     ).canonical()
     request = httpx.Request(
         "GET", "https://x.example.com/v3/company/1/query", params={"query": statement}

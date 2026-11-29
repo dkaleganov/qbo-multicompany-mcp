@@ -113,7 +113,7 @@ class Settings:
         return load_registry(self.entities_file, expected_environment=self.environment)
 
     def open_store(self, *, credentials: AppCredentials | None = None) -> TokenStore:
-        """Construct the store. Touches no disk until it is read or written.
+        """Construct the store. Reads path metadata only, and creates nothing until it is used.
 
         Constructing is deliberately cheap and side-effect free, so the server
         can build one inside a tool call without ``tools/list`` ever having

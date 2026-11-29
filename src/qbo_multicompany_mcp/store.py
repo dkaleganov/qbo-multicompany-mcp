@@ -81,6 +81,7 @@ import json
 import logging
 import os
 import platform
+import stat
 import threading
 import time
 import uuid
@@ -910,20 +911,419 @@ def write_atomic(path: Path, data: bytes, *, mode: int) -> None:
 # --------------------------------------------------------------------------
 
 
+#: The two home folders iCloud Drive's Desktop & Documents Folders can sync,
+#: named as they are in the home folder and in iCloud Drive. Documents first.
+_ICLOUD_HOME_FOLDERS: Final[tuple[str, ...]] = ("Documents", "Desktop")
+
+#: The top level of iCloud Drive, below the home folder. It lies inside the
+#: ``Library/Mobile Documents`` root, so a store there is refused as that root.
+_ICLOUD_DRIVE: Final = "Library/Mobile Documents/com~apple~CloudDocs"
+
+_UNRESOLVED_LOCATION_TEXT: Final = (
+    "refusing a token store whose location could not be resolved (a link loop, an "
+    "unreadable folder, or a file in place of a folder on its path). Choose a private "
+    "local folder."
+)
+
+
+def _sync_root_text(root: str) -> str:
+    return (
+        f"refusing a token store inside a cloud-sync directory (~/{root}). "
+        f"A rotating credential must not be replicated to another machine."
+    )
+
+
+def _icloud_entry_text(folder: str) -> str:
+    return (
+        f"refusing a token store under ~/{folder}. iCloud Drive contains a {folder} entry, "
+        f"so Desktop & Documents Folders may sync this location. Choose a private local folder."
+    )
+
+
+def _icloud_unknown_text(folder: str) -> str:
+    return (
+        f"refusing a token store that may be under ~/{folder}: its iCloud Drive status "
+        f"could not be determined. Choose a private local folder."
+    )
+
+
+# The location checks read metadata only, and only through these three, each
+# looked up when it is called, so a test can stand in for one kind of read and
+# leave the others alone: ``_stat`` reads an identity, ``_lstat`` one component
+# while resolving or an iCloud Drive entry, ``_readlink`` a link's target.
+
+
+def _stat(path: str) -> os.stat_result:
+    return os.stat(path)
+
+
+def _lstat(path: str) -> os.stat_result:
+    return os.lstat(path)
+
+
+def _readlink(path: str) -> str:
+    return os.readlink(path)
+
+
+def _realpath_missing_only(path: str) -> str:
+    """The interpreter's own resolver, tolerating a missing component and nothing else."""
+    return os.path.realpath(path, strict=os.path.ALLOW_MISSING)
+
+
+#: The native resolver where the interpreter has ``os.path.ALLOW_MISSING`` (the
+#: 3.12 line from 3.12.11; which 3.11 and 3.13 patch releases carry it isn't
+#: established here), else ``None``, and the component walk resolves alone.
+_NATIVE_RESOLVER: Callable[[str], str] | None = (
+    _realpath_missing_only if hasattr(os.path, "ALLOW_MISSING") else None
+)
+
+
+class _Unresolvable(Exception):
+    """A location that can't be followed to its end. The caller refuses it."""
+
+
+def _missing(exc: OSError) -> bool:
+    """Whether an error met while resolving says only that a component doesn't exist yet."""
+    return isinstance(exc, FileNotFoundError)
+
+
+def _walk_missing_only(path: str) -> str:
+    """Resolve an absolute path one component at a time, as the kernel walks it.
+
+    Each link is followed before the next component is read, so ``..`` keeps its
+    meaning, and a link met again before it is resolved is a loop. Every
+    component with another after it must be a directory, the one before a
+    ``..`` included. A component that doesn't exist is kept as spelled, and so is
+    what follows it, until a ``..`` climbs back into what exists and checking
+    resumes there. Any other error raises :class:`_Unresolvable`.
+    """
+    pending: list[str | None] = [*reversed(path.split("/"))]
+    remaining = len(pending)
+    resolved = "/"
+    links: dict[str, str | None] = {}
+    while remaining:
+        name = pending.pop()
+        if name is None:
+            # The link under this marker has just been resolved.
+            links[str(pending.pop())] = resolved
+            continue
+        remaining -= 1
+        if name in ("", "."):
+            continue
+        if name == "..":
+            resolved = resolved[: resolved.rindex("/")] or "/"
+            continue
+        current = f"{resolved.rstrip('/')}/{name}"
+        try:
+            mode = _lstat(current).st_mode
+        except OSError as exc:
+            if not _missing(exc):
+                raise _Unresolvable from None
+            resolved = current
+            continue
+        if not stat.S_ISLNK(mode):
+            if remaining and not stat.S_ISDIR(mode):
+                raise _Unresolvable  # a file in place of a folder
+            resolved = current
+            continue
+        if current in links:
+            known = links[current]
+            if known is None:
+                raise _Unresolvable  # a link loop
+            resolved = known
+            continue
+        try:
+            target = _readlink(current)
+        except OSError as exc:
+            if not _missing(exc):
+                raise _Unresolvable from None
+            resolved = current
+            continue
+        if target.startswith("/"):
+            resolved = "/"
+        links[current] = None
+        pending += [current, None]
+        parts = [*reversed(target.split("/"))]
+        pending += parts
+        remaining += len(parts)
+    return resolved
+
+
+def _require_directory_or_missing(path: str) -> None:
+    """An existing location must be a directory."""
+    try:
+        mode = _lstat(path).st_mode
+    except OSError as exc:
+        if not _missing(exc):
+            raise _Unresolvable from None
+        return
+    if not stat.S_ISDIR(mode):
+        raise _Unresolvable
+
+
+def _resolve_location(path: Path) -> Path:
+    """Resolve an absolute path with missing-only semantics, or refuse it.
+
+    Where the interpreter has a native missing-only ``realpath``, its answer is
+    the resolved spelling, and the component walk runs as well for the checks
+    the native one doesn't make: on 3.12 it returns a terminal regular file, and
+    ``directory`` for ``plain_file/../directory``, which the kernel refuses. An
+    existing terminal location must be a directory. A non-directory, a loop, a
+    permission error or any other I/O error on the way refuses with fixed text,
+    before any store I/O. A non-strict ``Path.resolve()`` is never used: on 3.12
+    it returns a path through a folder it couldn't read.
+    """
+    spelled = str(path)
+    native = _NATIVE_RESOLVER
+    try:
+        answer = native(spelled) if native is not None else None
+        walked = _walk_missing_only(spelled)
+        resolved = walked if answer is None else answer
+        _require_directory_or_missing(resolved)
+    except (OSError, _Unresolvable):
+        raise StoreLocationRefused(_UNRESOLVED_LOCATION_TEXT) from None
+    return Path(resolved)
+
+
+def _identity(path: Path) -> tuple[int, int] | None:
+    """``(st_dev, st_ino)`` with links followed, or ``None`` where nothing is there.
+
+    No entry, or a component that isn't a directory, gives no identity. Any other
+    error is raised: what it decides is the caller's rule.
+    """
+    try:
+        found = _stat(str(path))
+    except (FileNotFoundError, NotADirectoryError):
+        return None
+    return (found.st_dev, found.st_ino)
+
+
+class _IdentityUnreadable(Exception):
+    """An identity read failed for a reason other than a missing entry."""
+
+
+class _Identities:
+    """The identities one location check reads, each read once."""
+
+    def __init__(self) -> None:
+        self._found: dict[str, tuple[int, int] | None] = {}
+        self._unreadable: set[str] = set()
+
+    def read(self, path: Path) -> tuple[int, int] | None:
+        """The identity, or ``None``; :class:`_IdentityUnreadable` when it can't be read."""
+        key = str(path)
+        if key not in self._found and key not in self._unreadable:
+            try:
+                self._found[key] = _identity(path)
+            except OSError:
+                self._unreadable.add(key)
+        if key in self._unreadable:
+            raise _IdentityUnreadable
+        return self._found[key]
+
+    def known(self, path: Path) -> tuple[int, int] | None:
+        """The identity where it can be read. An unreadable one is no evidence."""
+        try:
+            return self.read(path)
+        except _IdentityUnreadable:
+            return None
+
+
+def _folded(parts: tuple[str, ...]) -> tuple[str, ...]:
+    """Path components, to compare without regard to case."""
+    return tuple(part.casefold() for part in parts)
+
+
+def _names_below(spelling: tuple[str, ...], anchor: tuple[str, ...], below: tuple[str, ...]) -> bool:
+    """Whether ``spelling`` is ``anchor`` and then ``below``, without regard to case.
+
+    Whole components, compared one by one from the file-system root and never
+    as a string prefix: ``Dropbox2`` is not ``Dropbox``.
+    """
+    split = len(anchor)
+    return (
+        _folded(spelling[:split]) == _folded(anchor)
+        and _folded(spelling[split : split + len(below)]) == _folded(below)
+    )
+
+
+def _below_home(
+    spellings: tuple[Path, ...], home_identity: tuple[int, int] | None, identities: _Identities
+) -> Iterator[tuple[str, ...]]:
+    """The folded components below each existing ancestor that is the home folder.
+
+    That finds the home folder under another spelling, a firmlink's for one,
+    and what lies below it even when that doesn't exist yet.
+    """
+    if home_identity is None:
+        return
+    for spelling in spellings:
+        parts = spelling.parts
+        for depth in range(1, len(parts) + 1):
+            if identities.known(Path(*parts[:depth])) == home_identity:
+                yield _folded(parts[depth:])
+
+
+def _refuse_sync_roots(
+    spellings: tuple[Path, ...],
+    resolved: Path,
+    home: Path,
+    homes: tuple[Path, ...],
+    home_identity: tuple[int, int] | None,
+    identities: _Identities,
+) -> None:
+    """Refuse a location inside a known sync root, by name, by identity or below home."""
+    # By name, with no file access: a root that doesn't exist yet, a home folder
+    # spelled in another case, and every case variant.
+    for spelling in spellings:
+        for anchor in homes:
+            for root in _CLOUD_SYNC_ROOTS:
+                if _names_below(spelling.parts, anchor.parts, Path(root).parts):
+                    raise StoreLocationRefused(_sync_root_text(root))
+    # By identity: each root that exists, a link counting as its target, against
+    # the resolved location and each of its existing ancestors. A root that
+    # can't be read is skipped, and the other checks still run.
+    roots: dict[tuple[int, int], str] = {}
+    for root in _CLOUD_SYNC_ROOTS:
+        found = identities.known(home / root)
+        if found is not None:
+            roots.setdefault(found, root)
+    for ancestor in (resolved, *resolved.parents):
+        found = identities.known(ancestor)
+        if found is not None and found in roots:
+            raise StoreLocationRefused(_sync_root_text(roots[found]))
+    # Below another spelling of the home folder.
+    for suffix in _below_home(spellings, home_identity, identities):
+        for root in _CLOUD_SYNC_ROOTS:
+            root_parts = _folded(Path(root).parts)
+            if suffix[: len(root_parts)] == root_parts:
+                raise StoreLocationRefused(_sync_root_text(root))
+
+
+def _refuse_icloud_folders(
+    spellings: tuple[Path, ...],
+    home: Path,
+    homes: tuple[Path, ...],
+    home_identity: tuple[int, int] | None,
+    identities: _Identities,
+) -> None:
+    """Refuse ``~/Documents`` or ``~/Desktop`` where iCloud Drive may sync it.
+
+    Each name on its own. A location with neither name in either spelling reads
+    nothing about either folder or its iCloud Drive entry.
+    """
+    for folder in _ICLOUD_HOME_FOLDERS:
+        if _icloud_candidate(folder, spellings, home, homes, home_identity, identities):
+            _refuse_if_icloud_entry(folder, home)
+
+
+def _icloud_candidate(
+    folder: str,
+    spellings: tuple[Path, ...],
+    home: Path,
+    homes: tuple[Path, ...],
+    home_identity: tuple[int, int] | None,
+    identities: _Identities,
+) -> bool:
+    """Whether the location may be inside ``~/<folder>``.
+
+    By name: under ``<home>/<folder>``, with the home folder as given or as
+    resolved, or below another spelling of it, even where ``<folder>`` is a link
+    to a differently named folder or doesn't exist. By identity, only where a
+    component of a spelling has the folder's name: each such existing ancestor
+    against ``~/<folder>``. An identity that can't be read on either side, while
+    membership is still open, refuses as indeterminate.
+    """
+    name = folder.casefold()
+    for spelling in spellings:
+        for anchor in homes:
+            if _names_below(spelling.parts, anchor.parts, (folder,)):
+                return True
+    if any(suffix[:1] == (name,) for suffix in _below_home(spellings, home_identity, identities)):
+        return True
+    named = [
+        Path(*spelling.parts[:depth])
+        for spelling in spellings
+        for depth, part in enumerate(spelling.parts, start=1)
+        if part.casefold() == name
+    ]
+    if not named:
+        return False
+    seen: set[tuple[int, int]] = set()
+    unknown = False
+    for ancestor in named:
+        try:
+            found = identities.read(ancestor)
+        except _IdentityUnreadable:
+            unknown = True
+            continue
+        if found is not None:
+            seen.add(found)
+    if not seen and not unknown:
+        return False
+    try:
+        own = identities.read(home / folder)
+    except _IdentityUnreadable:
+        raise StoreLocationRefused(_icloud_unknown_text(folder)) from None
+    if own is None:
+        return False
+    if own in seen:
+        return True
+    if unknown:
+        raise StoreLocationRefused(_icloud_unknown_text(folder))
+    return False
+
+
+def _refuse_if_icloud_entry(folder: str, home: Path) -> None:
+    """Refuse when iCloud Drive holds an entry named ``folder``, or when that can't be read.
+
+    The entry's own metadata is read, with ``lstat``: a folder, a file, a link
+    and a dangling link all count. An entry shows that something exists there,
+    not that sync is on: it can outlive the feature. Nothing is created.
+    """
+    try:
+        _lstat(str(home / _ICLOUD_DRIVE / folder))
+    except (FileNotFoundError, NotADirectoryError):  # no entry, or no folder to hold one
+        return
+    except OSError:
+        raise StoreLocationRefused(_icloud_unknown_text(folder)) from None
+    raise StoreLocationRefused(_icloud_entry_text(folder))
+
+
 def assert_store_location_allowed(directory: Path) -> None:
-    """Refuse a store directory inside a git working copy or a sync root.
+    """Refuse a store directory inside a git working copy or a cloud-sync folder.
 
     A rotating credential in a git working copy gets committed sooner or later,
     and a credential in a sync root gets copied to another machine that then
     refreshes it independently -- which breaks the chain for both.
+
+    The location is checked in two spellings: as supplied, expanded and made
+    absolute with no link followed and no ``..`` folded, and as resolved, where
+    only a missing component is tolerated. A rule that matches either spelling
+    refuses; one that matches neither grants nothing. A known sync root is
+    matched by whole path components without regard to case, below the home
+    folder as given and as resolved; by file identity, against each root that
+    exists; and below any other spelling of the home folder, found by its
+    identity. ``~/Documents`` and ``~/Desktop`` are refused when iCloud Drive
+    contains an entry of that name, since Desktop & Documents Folders may then
+    sync them, or when that entry or the folder's identity can't be read. Only a
+    location with a component of that name is checked for it. A location that
+    can't be resolved -- a link loop, an unreadable folder, a file in place of a
+    folder -- is refused. All of it reads metadata only, and creates nothing.
 
     This check is necessarily incomplete, and saying so is part of its job:
     arbitrary sync software cannot be detected. A backup agent, an rsync cron
     entry, a network home directory or a filesystem snapshot will all copy this
     file without leaving any marker to look for. Treat the list below as a
     guard against the common accidents, not as a guarantee.
+
+    What these checks can't see: a sync layout they don't know, a sync root
+    mounted somewhere unrelated to the home folder, an alias of Desktop or
+    Documents that has neither name (a bind mount, say), and a sync root or a
+    home folder whose identity a permission error hides, which goes unchecked.
     """
-    resolved = directory.expanduser().resolve()
+    supplied = Path(directory).expanduser().absolute()
+    resolved = _resolve_location(supplied)
 
     for candidate in (resolved, *resolved.parents):
         if (candidate / ".git").exists():
@@ -932,19 +1332,12 @@ def assert_store_location_allowed(directory: Path) -> None:
                 f"Point --token-store somewhere outside the repository."
             )
 
-    home = Path.home().resolve()
-    try:
-        relative = resolved.relative_to(home)
-    except ValueError:
-        return
-    parts = relative.parts
-    for root in _CLOUD_SYNC_ROOTS:
-        root_parts = Path(root).parts
-        if parts[: len(root_parts)] == root_parts:
-            raise StoreLocationRefused(
-                f"refusing a token store inside a cloud-sync directory (~/{root}). "
-                f"A rotating credential must not be replicated to another machine."
-            )
+    home = Path.home()
+    homes = (home, _resolve_location(home.absolute()))
+    identities = _Identities()
+    home_identity = identities.known(home)
+    _refuse_sync_roots((supplied, resolved), resolved, home, homes, home_identity, identities)
+    _refuse_icloud_folders((supplied, resolved), home, homes, home_identity, identities)
 
 
 def default_store_directory() -> Path:

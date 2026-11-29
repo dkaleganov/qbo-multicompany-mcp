@@ -37,6 +37,7 @@ result holds only what the spec names, in the shape the spec names.
 
 from __future__ import annotations
 
+import math
 import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -172,9 +173,32 @@ def as_bool(value: Any) -> bool:
 
 
 def as_number(value: Any) -> float | None:
+    """A finite number, or ``None`` when the value can't be read as one.
+
+    A conversion that overflows, or that gives NaN or an infinity, reads as
+    unreadable, as an unparseable value already does: a result's text and its
+    structured content then agree, and neither carries an invalid JSON number.
+    """
     try:
-        return float(value)
-    except (TypeError, ValueError):
+        number = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return number if math.isfinite(number) else None
+
+
+def as_optional_int(value: Any) -> int | None:
+    """An integer field: a native integer kept exactly, a finite float
+    converted as before, and ``None`` for a boolean, an unsupported type, a
+    non-finite float or a conversion that overflows."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    if isinstance(value, int):
+        return value
+    if not math.isfinite(value):
+        return None
+    try:
+        return int(value)
+    except (OverflowError, ValueError):
         return None
 
 
@@ -714,7 +738,7 @@ ITEM_SPEC: Final[tuple[Rule, ...]] = (
     Scalar("TrackQtyOnHand", "track_qty_on_hand", as_bool),
     Scalar("InvStartDate", "inv_start_date", as_str),
     Scalar("SubItem", "sub_item", as_bool),
-    Scalar("Level", "level", lambda v: int(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None),
+    Scalar("Level", "level", as_optional_int),
     Nested("ParentRef", "parent", (Scalar("value", "id", as_str),)),
     Nested("ClassRef", "class_ref", _REF_SPEC),
     Nested("IncomeAccountRef", "income_account", _REF_SPEC),
@@ -729,12 +753,12 @@ TERM_SPEC: Final[tuple[Rule, ...]] = (
     Scalar("Name", "name", as_str),
     Scalar("Active", "active", as_bool),
     Scalar("Type", "type", as_str),
-    Scalar("DueDays", "due_days", lambda v: int(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None),
-    Scalar("DiscountDays", "discount_days", lambda v: int(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None),
+    Scalar("DueDays", "due_days", as_optional_int),
+    Scalar("DiscountDays", "discount_days", as_optional_int),
     Scalar("DiscountPercent", "discount_percent", as_number),
-    Scalar("DayOfMonthDue", "day_of_month_due", lambda v: int(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None),
-    Scalar("DueNextMonthDays", "due_next_month_days", lambda v: int(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None),
-    Scalar("DiscountDayOfMonth", "discount_day_of_month", lambda v: int(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None),
+    Scalar("DayOfMonthDue", "day_of_month_due", as_optional_int),
+    Scalar("DueNextMonthDays", "due_next_month_days", as_optional_int),
+    Scalar("DiscountDayOfMonth", "discount_day_of_month", as_optional_int),
 )
 
 #: Kept: Id, Name, Active, Type. Absent: SyncToken, MetaData.

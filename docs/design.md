@@ -29,7 +29,12 @@ anything it doesn't recognise.
 The request goes where the policy checked it. Every HTTP client this package
 uses is built in `netpolicy.py` and ignores the environment's network settings: no
 proxy (the `*_PROXY` variables, or on macOS the system settings), no CA file
-or directory (`SSL_CERT_FILE`, `SSL_CERT_DIR`), only certifi's bundle. TLS session-key
+or directory (`SSL_CERT_FILE`, `SSL_CERT_DIR`), only certifi's bundle, read when each
+client is built, minus a short list of roots certifi withdrew (one today, emSign ECC
+Root CA - G3, matched by its SHA-256), so an older certifi can't bring it back. Every
+block in the bundle is first checked as one complete CA certificate; a bundle that
+can't be read, holds anything else, or has nothing left stops the client being built.
+No revocation list is loaded. TLS session-key
 logging is off: Python's `ssl` module still opens a file `SSLKEYLOGFILE` names, and no
 secret reaches it. A path it can't open stops the client being built. A proxy inherited from a shell, with a CA to match, could otherwise
 read the bearer after every check had passed.
@@ -106,7 +111,7 @@ holds that it doesn't read, a published column of a type this server doesn't
 recognise) returns a **partial**
 result:
 
-- the affected cell keeps its original text and carries no amount;
+- the affected cell keeps its text and carries no amount;
 - every problem is listed in `anomalies`, with its row, column key and kind;
 - `completeness` reads `partial` while any exists, and a clean report reads `unknown`,
   because nothing in a report's response establishes that it's complete;
@@ -174,7 +179,7 @@ Every Intuit-backed success carries `entity`, `environment`,
 `display_name_from_registry`, `realm_id_last4`, `request_started_at` and
 `fetched_at`. **This server puts only the last four digits of a realm id in a result,
 and masks a full one in errors and logs.** Text from the company file passes through as
-written, whatever it holds. The redactor keeps two long values whole, because a reader
+written, apart from the escapes and cuts in "Text in results". The redactor keeps two long values whole, because a reader
 needs them and neither is a secret: Intuit's support id, and the storage host a download
 names when it isn't pinned.
 An Accounting API failure names the `entity` and `environment` the call was bound to,
@@ -189,8 +194,8 @@ the fault's own message or detail.
 - `employer_id_last4` only: the employer id comes back from Intuit unmasked.
 - `AcctNum` truncated to its last four on Bank and Credit Card accounts. It's a
   user-defined chart-of-accounts code on every account; the truncation is a policy
-  for the two types users put real account numbers into, and the full value on the
-  other types is whatever a user typed.
+  for the two types users put real account numbers into, and on the other types the
+  value is whatever a user typed, returned as display text.
 
 Projections walk an **allowlist spec, never the payload**, so a field Intuit adds
 later can't appear in a result. Report columns pass by key the same way unless
@@ -213,6 +218,54 @@ and report cells are free text from the company file: they can carry private
 identifiers despite field projection, and they are untrusted input to the model
 reading them, never instructions. Every tool that returns such text says both
 things in its description.
+
+### Text in results
+
+Every result passes once through one text pass, in `envelopes.dump()`, before the
+SDK builds the text block or `structured_content`, so the two stay one dump. Each
+string takes its owner's role (`untrusted_text.py`): the model that declares it, the
+parent field for a reference model several fields share, the entity's model for an
+open query or change row, and, for a report cell, the cell's report, admission,
+original column and row slot. Owner rules come first; otherwise a name on the
+display list is display text and every other string is exact. Every key is exact.
+
+- **Display text**, the names, memos, notes, descriptions, report text, file names
+  and this server's own sentences, is cut to its first 4,000 code points and then
+  escaped. The escape set is a fixed table of 24 ranges (2,314 code points): the
+  control characters other than tab and line feed, the format characters, the
+  surrogates, the line and paragraph separators and the whole tag block. A member
+  arrives as `\u` and four lowercase hex digits, or above U+FFFF as `\U` and
+  eight, so a cut field can hold up to 40,000 characters. A cut is named in
+  `truncated_fields` of the innermost object holding the field (`key`, or `key[i]`
+  for an item of a list of strings). A `summary` and a query's `statement` are
+  escaped and never cut.
+- **Exact values** are never cut or escaped: ids, keys, amounts, dates, enums, and
+  the selectors and codes a later call takes as input: a document number, an SKU, a
+  payment-method name (run_report's `payment_method` filter takes the name), and in
+  a report data row the selector, code, flag and text-only measure columns, such as
+  `txn_type`, `doc_num`, `pmt_mthd`, `Item/ItemSKU`, a date, `account_type`,
+  `po_status` or `is_cleared`. A heading, subtotal or opening-balance label sitting
+  in such a column is display text. A result holding an exact value with a
+  disallowed code point, or over 1,000 code points, is withheld whole with fixed text
+  naming the field; a prefix is never substituted. So one such value withholds a
+  whole report.
+- The one key built from upstream text, `excluded_summary`'s `payee_is_<type>`, is
+  checked where it is built: the complete key as an exact value, and its origin
+  against the origin that built it before, so two different payee types never
+  merge under one key. A payee type QuickBooks sent as a number withholds the
+  summary, since decoding can make two different numbers one float.
+- A result counts its cuts (`truncated_field_count`) and escapes
+  (`escaped_characters`), each present only above zero, first in the text after any
+  summary. A report's summary opens with any cut.
+- A number that overflows or isn't finite reads as missing, as an unreadable one
+  already does, and the text block is written as strict JSON.
+
+Escaping shows which code point was there; it doesn't keep the display, and copying
+escaped text doesn't give back the original. A display value copied into a later
+search can miss or match other text, and an escape holds a backslash, which a query
+literal refuses: for a display search use the original text, or an id where the
+tool takes one. A cut counts code points, so it can split a sequence that displays as
+one character.
 
 ### Documents (opt-in)
 
@@ -356,6 +409,34 @@ credential in a repository gets committed eventually; one in a sync root gets co
 to a second machine that then refreshes it independently, breaking the chain for
 both.
 
+The check reads two spellings of the path: the one supplied, made absolute with no
+link resolved, and the resolved one. A root refuses either spelling by name, compared
+component by component without regard to case, under `Path.home()` as given and as
+resolved; by identity, when the resolved path or an existing ancestor is the same
+folder (device and inode) as a root that exists; and below another spelling of home,
+when an ancestor is the home folder by identity. `~/Desktop` and `~/Documents` are
+refused when iCloud Drive holds an entry of that name
+(`~/Library/Mobile Documents/com~apple~CloudDocs/Desktop` or `/Documents`, read with
+`lstat`, any kind of entry): the path is a candidate by name on either spelling, below
+another spelling of home, or when an ancestor named `documents` or `desktop` is the
+home folder of that name by identity. An entry, its identity or a folder's identity
+that can't be read refuses as undetermined. A path that names neither folder reads
+nothing about them. Resolution follows links before a later component, keeps `..`
+meaning what the kernel does, and refuses a link loop, an unreadable folder or a file
+in place of a folder on the path, with fixed text, before any store I/O; a missing
+tail is fine.
+
+The refusal is best effort. It doesn't know a sync layout it isn't told about, an
+unrelated mounted root, or an alias of Desktop or Documents with no component of that
+name, and a permission error can defeat it. On a case-sensitive volume it can refuse a
+folder that differs from a root only in case. The iCloud entry can outlive the feature
+(the files stay in iCloud Drive after it is turned off), so a store there can stay
+refused. The default, `~/.local/state/qbo-multicompany-mcp`, avoids all of this; an
+explicit store or an `XDG_STATE_HOME` under a refused folder doesn't. Opening a store
+reads the metadata of each known root and of the path's existing ancestors, and for a
+candidate one iCloud entry and a folder identity or two. `list_entities` and
+`server_info` still answer and say why the store is unavailable.
+
 **That check can't be complete: arbitrary sync software cannot be detected.** A backup agent, an rsync cron entry, a network
 home directory or a filesystem snapshot will all copy this file without leaving any
 marker to look for.
@@ -456,7 +537,8 @@ that never runs announces nothing. **Monitor the schedule itself.**
   whichever process reaches it first. A call the file can't record isn't sent, and a file
   that can't be read stops the call too, because empty state would open every window. A
   corrupt file is rebuilt, which forgets the last minute's calls and any 429 block it
-  recorded, an hour at most.
+  recorded, an hour at most. Its lock file, `ratelimit.lock`, refuses a symbolic link,
+  as the store's lock does.
 - **Each tool call has one 150-second budget** covering lock waits, rate-limit waits, every
   page, every retry and its sleep; a request gets what's left of it, less five seconds held
   back to build the result. An attachment download spends the same budget on every redirect.

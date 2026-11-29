@@ -39,13 +39,11 @@ from .envelopes import AttachableBlock, AttachmentEnvelope, AttachmentListEnvelo
 from .errors import QboMcpError
 from .pagination import rows_of
 from .projections import UnreadableSize, project_attachable, recorded_size
-from .query_grammar import TRANSACTION_TYPES, QueryError, escape_literal, parse
+from .query_grammar import TRANSACTION_TYPES, QueryError, checked_literal, escape_literal, parse
 from .registry import Registry
 from .session import QboSession
-from .tools import FREE_TEXT_DISCLOSURE, EntityKey, make_result, read_only, tool_errors
+from .tools import FREE_TEXT_DISCLOSURE, EntityKey, make_result, read_only, result_json, tool_errors
 from .tools_data import DEFAULT_LIMIT, MAX_LIMIT, _identity, _limit
-
-import json
 
 DESCRIPTION_LIST: Final = (
     "List one company's attachments (files and notes on transactions) as "
@@ -114,7 +112,7 @@ def make_attachment_result(envelope: AttachmentEnvelope, content: bytes) -> Call
     alias, without nulls), before anything returns.
     """
     payload = dump(envelope)
-    text = json.dumps(payload, separators=(",", ":"), ensure_ascii=False)
+    text = result_json(payload)
     result = CallToolResult(
         content=[
             TextContent(type="text", text=text),
@@ -172,6 +170,8 @@ def register_attachment_tools(
             canonical = _canonical_transaction_type(transaction_type) if transaction_type else None
             if transaction_id is not None and not str(transaction_id).strip():
                 raise QueryError("transaction_id must not be empty")
+            # Before anything that can make a request (query_grammar.checked_literal).
+            id_literal = checked_literal(str(transaction_id).strip(), "transaction_id") if canonical else None
 
             session.ensure_ready(target)
             started = datetime.now(UTC)
@@ -179,7 +179,7 @@ def register_attachment_tools(
             if canonical is not None:
                 statement += (
                     f" WHERE AttachableRef.EntityRef.Type = '{escape_literal(canonical)}' AND "
-                    f"AttachableRef.EntityRef.value = '{escape_literal(str(transaction_id).strip())}'"
+                    f"AttachableRef.EntityRef.value = '{id_literal}'"
                 )
             walk = session.walk(target, parse(statement), client_limit=_limit(limit))
             available, note = _download_note(settings)
@@ -227,9 +227,11 @@ def register_attachment_tools(
                     f"{ATTACHMENT_HOST_HINT}. Nothing was requested. list_attachments "
                     f"still answers with metadata."
                 )
+            # After the no-host refusal, before anything that can make a request.
+            id_literal = checked_literal(str(attachable_id).strip(), "attachable_id")
 
             session.ensure_ready(target)
-            statement = parse(f"SELECT * FROM Attachable WHERE Id = '{escape_literal(str(attachable_id).strip())}'")
+            statement = parse(f"SELECT * FROM Attachable WHERE Id = '{id_literal}'")
             result = session.client().query(target, statement.canonical())
             rows = rows_of(result.payload, "Attachable")
             if not rows:
@@ -243,7 +245,7 @@ def register_attachment_tools(
             if not metadata.get("file_name") or not metadata.get("content_type"):
                 raise QboMcpError(
                     "this attachable carries no file: it is a standalone note, which "
-                    "list_attachments already returns in full."
+                    "list_attachments already returns with its metadata."
                 )
             content_type = attachments_mod.check_supported_type(metadata.get("content_type"))
             # The recorded Size, read strictly: the exact-size check needs it, and

@@ -88,6 +88,17 @@ def snapshot() -> tuple[str, ...]:
     return tuple(sorted(long_enough, key=len, reverse=True))
 
 
+def held_inside(text: str) -> bool:
+    """Whether any registered value, of any length, occurs in ``text``.
+
+    For a short fixed text this package is about to print, such as the
+    identity suffix of a withheld result: there a two-letter secret is still a
+    secret, so no length floor applies. The values never leave this module.
+    """
+    with _LOCK:
+        return any(value in text for value in _VALUES)
+
+
 def found_in(text: str) -> bool:
     """Whether any registered value long enough to scan for occurs in ``text``."""
     return any(value in text for value in snapshot())

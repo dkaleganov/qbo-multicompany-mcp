@@ -47,7 +47,7 @@ from .envelopes import (
     VendorListEnvelope,
     VendorPaymentsEnvelope,
 )
-from .errors import QboMcpError, UpstreamError
+from .errors import QboMcpError, UpstreamError, identity_suffix
 from .pagination import count_of
 from .projections import (
     has_projection,
@@ -62,12 +62,14 @@ from .query_grammar import (
     Condition,
     ParsedQuery,
     QueryError,
+    checked_literal,
     escape_literal,
     parse,
     served_entities,
 )
 from .registry import Entity, Registry
 from .session import QboSession
+from .untrusted_text import column_records
 from .tools import (
     FREE_TEXT_DISCLOSURE,
     EntityKey,
@@ -633,54 +635,56 @@ def register_data_tools(
             # statement -- as the report tools say (tools_reports._run).
             completeness = "partial" if (flat.anomalies or flat.client_truncated) else "unknown"
 
-            return make_result(
-                TransactionListEnvelope(
-                    **_identity(target, result.request_started_at, result.fetched_at),
-                    summary=reports_mod.disclosure_sentence(flat, completeness=completeness),
-                    report_name=flat.report_name,
-                    start_period=flat.start_period,
-                    end_period=flat.end_period,
-                    currency=flat.currency,
-                    columns=[
-                        ReportColumnBlock(
-                            index=c.index, key=c.key, title=c.title, type=c.type,
-                            admitted_by=c.admitted_by,
-                        )
-                        for c in flat.columns
-                    ],
-                    excluded_column_keys=flat.excluded_column_keys,
-                    rows=[
-                        ReportRowBlock(
-                            **{
-                                **row.to_json(),
-                                "cells": [
-                                    ReportCellBlock(**cell.to_json())
-                                    for cell in row.cells
-                                ],
-                            }
-                        )
-                        for row in flat.rows
-                    ],
-                    count=len(flat.rows),
-                    upstream_row_count=flat.upstream_row_count,
-                    upstream_cell_count=flat.upstream_cell_count,
-                    upstream_partial=flat.upstream_partial,
-                    client_truncated=flat.client_truncated,
-                    completeness=completeness,
-                    anomalies=[
-                        ReportAnomalyBlock(**anomaly.to_json()) for anomaly in flat.anomalies
-                    ],
-                    filters_sent=filters_sent,
-                    filterable_transaction_types=list(
-                        reports_mod.REPORT_TRANSACTION_TYPES
-                    ),
-                    filterable_source_account_types=list(
-                        reports_mod.REPORT_SOURCE_ACCOUNT_TYPES
-                    ),
-                    zero_row_recheck=recheck,
-                    note=REPORT_NOTE,
+            envelope = TransactionListEnvelope(
+                **_identity(target, result.request_started_at, result.fetched_at),
+                summary=reports_mod.disclosure_sentence(flat, completeness=completeness),
+                report_name=flat.report_name,
+                start_period=flat.start_period,
+                end_period=flat.end_period,
+                currency=flat.currency,
+                columns=[
+                    ReportColumnBlock(
+                        index=c.index, key=c.key, title=c.title, type=c.type,
+                        admitted_by=c.admitted_by,
+                    )
+                    for c in flat.columns
+                ],
+                excluded_column_keys=flat.excluded_column_keys,
+                rows=[
+                    ReportRowBlock(
+                        **{
+                            **row.to_json(),
+                            "cells": [
+                                ReportCellBlock(**cell.to_json())
+                                for cell in row.cells
+                            ],
+                        }
+                    )
+                    for row in flat.rows
+                ],
+                count=len(flat.rows),
+                upstream_row_count=flat.upstream_row_count,
+                upstream_cell_count=flat.upstream_cell_count,
+                upstream_partial=flat.upstream_partial,
+                client_truncated=flat.client_truncated,
+                completeness=completeness,
+                anomalies=[
+                    ReportAnomalyBlock(**anomaly.to_json()) for anomaly in flat.anomalies
+                ],
+                filters_sent=filters_sent,
+                filterable_transaction_types=list(
+                    reports_mod.REPORT_TRANSACTION_TYPES
+                ),
+                filterable_source_account_types=list(
+                    reports_mod.REPORT_SOURCE_ACCOUNT_TYPES
+                ),
+                zero_row_recheck=recheck,
+                note=REPORT_NOTE,
                 )
-            )
+            # Each column's original leaf, index and admission, for the text
+            # pass; the published column keeps its clean shape without leaf_key.
+            envelope._column_records = column_records(flat.columns)
+            return make_result(envelope)
 
     # ----------------------------------------------------------------- 4 ---
     @server.tool(
@@ -719,10 +723,12 @@ def register_data_tools(
                     f"transaction_type must be one of: {', '.join(TRANSACTION_TYPES)}"
                 )
 
+            # Before anything that can make a request: a backslash is refused
+            # with nothing sent (query_grammar.checked_literal).
+            id_literal = checked_literal(str(id), "id")
+
             session.ensure_ready(target)
-            statement = parse(
-                f"SELECT * FROM {canonical} WHERE Id = '{escape_literal(str(id))}'"
-            )
+            statement = parse(f"SELECT * FROM {canonical} WHERE Id = '{id_literal}'")
             result = session.client().query(target, statement.canonical())
             from .pagination import rows_of
 
@@ -888,10 +894,19 @@ def register_data_tools(
         ] = True,
         detail: Annotated[str | None, Field(description="'summary' or 'rows'.")] = "summary",
     ) -> Annotated[CallToolResult, VendorPaymentsEnvelope]:
-        with tool_errors():
+        with tool_errors() as bound:
             target = session.resolve(entity)
+            # Bound only when its identity can be printed safely, and checked
+            # again whenever it supplies a suffix: the payee-type errors name
+            # this company from here, and so does every later failure.
+            if identity_suffix(target.key, target.environment) is not None:
+                bound.bind_checked(target)
             if detail not in (None, "summary", "rows"):
                 raise QueryError("detail must be 'summary' or 'rows'")
+            # Computed once, before anything that can make a request, and used in
+            # both the Purchase and the BillPayment clauses. None and the empty
+            # string keep meaning "no vendor".
+            vendor_literal = checked_literal(str(vendor), "vendor") if vendor else None
 
             ready = session.ensure_ready(target)
             started = datetime.now(UTC)
@@ -902,9 +917,7 @@ def register_data_tools(
 
             window_start = date(year, 1, 1).isoformat()
             window_end = date(year, 12, 31).isoformat()
-            vendor_clause = (
-                f" AND EntityRef = '{escape_literal(str(vendor))}'" if vendor else ""
-            )
+            vendor_clause = f" AND EntityRef = '{vendor_literal}'" if vendor_literal is not None else ""
 
             classification = vp.Classification()
             sources: list[SourceWalked] = []
@@ -930,9 +943,7 @@ def register_data_tools(
                 fault = capabilities.accounts_payable_fault_code if capabilities else None
                 sources.append(_bill_payments_not_walked(fault))
             else:
-                vendor_bp = (
-                    f" AND VendorRef = '{escape_literal(str(vendor))}'" if vendor else ""
-                )
+                vendor_bp = f" AND VendorRef = '{vendor_literal}'" if vendor_literal is not None else ""
                 try:
                     bill_payments = session.walk(
                         target,
